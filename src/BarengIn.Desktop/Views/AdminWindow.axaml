@@ -4,7 +4,7 @@
         x:Class="BarengIn.Desktop.Views.AdminWindow"
         Title="BarengIn - Campus Admin &amp; Sustainability Dashboard"
         Width="1060" Height="700"
-        MinWidth="900" MinHeight="580"
+        MinWidth="1000" MinHeight="640"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
         Background="#F4F8F6">
@@ -22,7 +22,8 @@
                         </Border>
                     </StackPanel>
                     <TextBlock Classes="muted" FontSize="12"
-                               Text="Verify student KTM cards, moderate accounts, and monitor campus-wide CO2 emissions avoided." />
+                               Text="Verify student KTM cards, moderate accounts, and monitor campus-wide CO2 emissions avoided."
+                                   TextWrapping="Wrap" />
                 </StackPanel>
                 <Button x:Name="btnRefresh" Grid.Column="1" Classes="secondary" Content="Refresh"
                         Width="92" Height="36" VerticalAlignment="Center" Click="btnRefresh_Click" />
@@ -86,7 +87,8 @@
                         <StackPanel>
                             <TextBlock Classes="section" Text="KTM verification &amp; student moderation" Margin="0" />
                             <TextBlock Classes="muted" FontSize="11.5"
-                                       Text="Approve or reject student IDs (Admin.VerifyKtm) or suspend accounts (Admin.SuspendUser)." />
+                                       Text="Approve or reject student IDs (Admin.VerifyKtm) or suspend accounts (Admin.SuspendUser)."
+                                   TextWrapping="Wrap" />
                         </StackPanel>
                     </Grid>
 
@@ -111,8 +113,8 @@
                                                                    Foreground="#14573B" />
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding RoleFacultySummary}" Classes="muted" FontSize="11.5" />
-                                                <TextBlock Text="{Binding KtmSummary}" Foreground="#228B5E" FontSize="11" />
+                                                <TextBlock Text="{Binding RoleFacultySummary}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding KtmSummary}" Foreground="#228B5E" FontSize="11" TextWrapping="Wrap" />
                                             </StackPanel>
 
                                             <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6"

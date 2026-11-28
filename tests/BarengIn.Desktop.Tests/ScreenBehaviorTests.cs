@@ -492,16 +492,16 @@ public class ScreenBehaviorTests
         Assert.Equal(520, profile.MinHeight);
 
         Assert.True(home.CanResize);
-        Assert.Equal(560, home.MinWidth);
-        Assert.Equal(480, home.MinHeight);
+        Assert.Equal(760, home.MinWidth);
+        Assert.Equal(580, home.MinHeight);
 
         Assert.True(driver.CanResize);
-        Assert.Equal(840, driver.MinWidth);
-        Assert.Equal(560, driver.MinHeight);
+        Assert.Equal(860, driver.MinWidth);
+        Assert.Equal(600, driver.MinHeight);
 
         Assert.True(admin.CanResize);
-        Assert.Equal(900, admin.MinWidth);
-        Assert.Equal(580, admin.MinHeight);
+        Assert.Equal(1000, admin.MinWidth);
+        Assert.Equal(640, admin.MinHeight);
     }
 
     [AvaloniaFact]
