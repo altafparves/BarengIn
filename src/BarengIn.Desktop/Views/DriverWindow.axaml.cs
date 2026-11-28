@@ -5,6 +5,7 @@ using BarengIn.Desktop.Logic;
 using BarengIn.Desktop.Models;
 using BarengIn.Domain;
 using BarengIn.Domain.ValueObjects;
+using BarengIn.Infrastructure.Persistence;
 using BarengIn.Infrastructure.Services;
 
 namespace BarengIn.Desktop.Views;
@@ -16,6 +17,7 @@ public partial class DriverWindow : Window
     private CancellationTokenSource? routeCts;
     private CancellationTokenSource? suggestCts;
     private bool suppressSuggestions;
+    private (string Model, string Color, string Plate, int Seats)? savedVehicle;
 
     public DriverWindow()
     {
@@ -49,6 +51,8 @@ public partial class DriverWindow : Window
         {
             lblRouteInfo.Text = AppDb.StatusText;
         }
+
+        LoadVehicle();
 
         trips.CollectionChanged += (_, _) => UpdateSummary();
         AppSession.DriverRequests.CollectionChanged += OnRequestsChanged;
@@ -272,6 +276,12 @@ public partial class DriverWindow : Window
         if (origin == "")
         {
             await MessageBox.Show(this, "Please enter your pickup area.");
+            return;
+        }
+
+        if (savedVehicle is null)
+        {
+            ShowVehicleTab("Add your vehicle first so riders know which car to look for.", isError: true);
             return;
         }
 
@@ -508,5 +518,138 @@ public partial class DriverWindow : Window
     private void btnLogout_Click(object? sender, RoutedEventArgs e)
     {
         Navigator.Logout(this);
+    }
+
+    private void LoadVehicle()
+    {
+        savedVehicle = null;
+        if (AppDb.IsAvailable && !string.IsNullOrWhiteSpace(AppSession.Nim))
+        {
+            try
+            {
+                savedVehicle = AppDb.Rides.GetDriverVehicle(AppSession.Nim);
+            }
+            catch
+            {
+                savedVehicle = null;
+            }
+        }
+        else
+        {
+            savedVehicle = AppSession.OfflineVehicle;
+        }
+
+        if (savedVehicle is { } v)
+        {
+            tbPlate.Text = v.Plate;
+            tbVehicleModel.Text = v.Model;
+            tbVehicleColor.Text = v.Color;
+            nudCapacity.Value = v.Seats;
+        }
+
+        ApplySeatLimit();
+        UpdateVehiclePreview();
+    }
+
+    private void ApplySeatLimit()
+    {
+        int max = savedVehicle?.Seats ?? 6;
+        nudSeats.Maximum = max;
+        if ((nudSeats.Value ?? 1) > max)
+        {
+            nudSeats.Value = max;
+        }
+    }
+
+    private void VehicleField_Changed(object? sender, TextChangedEventArgs e)
+    {
+        UpdateVehiclePreview();
+    }
+
+    private void UpdateVehiclePreview()
+    {
+        if (lblVehiclePreview is null)
+        {
+            return;
+        }
+
+        string plate = RideRepository.NormalizePlate(tbPlate.Text) ?? (tbPlate.Text ?? "").Trim().ToUpperInvariant();
+        string car = string.Join(" ", new[] { (tbVehicleColor.Text ?? "").Trim(), (tbVehicleModel.Text ?? "").Trim() }
+            .Where(s => s.Length > 0));
+        lblVehiclePreview.Text = car == "" && plate == ""
+            ? "Fill in your car and plate number."
+            : string.Join(" · ", new[] { car, plate }.Where(s => s.Length > 0));
+    }
+
+    private void ShowVehicleTab(string message, bool isError)
+    {
+        tabDriver.SelectedItem = tabVehicle;
+        ShowVehicleStatus(message, isError);
+    }
+
+    private void ShowVehicleStatus(string message, bool isError)
+    {
+        lblVehicleStatus.Text = message;
+        lblVehicleStatus.Foreground = new Avalonia.Media.SolidColorBrush(
+            Avalonia.Media.Color.Parse(isError ? "#B3261E" : "#14573B"));
+        lblVehicleStatus.IsVisible = true;
+    }
+
+    private void btnSaveVehicle_Click(object? sender, RoutedEventArgs e)
+    {
+        string model = (tbVehicleModel.Text ?? "").Trim();
+        string color = (tbVehicleColor.Text ?? "").Trim();
+        string? plate = RideRepository.NormalizePlate(tbPlate.Text);
+        int seats = (int)(nudCapacity.Value ?? 4);
+
+        if (plate is null)
+        {
+            ShowVehicleStatus("That plate number doesn't look right. Use the format AB 1234 XY.", isError: true);
+            return;
+        }
+
+        if (model == "")
+        {
+            ShowVehicleStatus("Please enter your car's make and model.", isError: true);
+            return;
+        }
+
+        if (AppDb.IsAvailable)
+        {
+            string result;
+            try
+            {
+                result = AppDb.Rides.SaveDriverVehicle(AppSession.Nim, model, color, plate, seats);
+            }
+            catch
+            {
+                result = "offline";
+            }
+
+            switch (result)
+            {
+                case "ok":
+                    break;
+                case "plate_taken":
+                    ShowVehicleStatus($"{plate} is already registered by another driver.", isError: true);
+                    return;
+                case "offline":
+                    ShowVehicleStatus("Could not reach the database, so the vehicle was not saved. Try again.", isError: true);
+                    return;
+                default:
+                    ShowVehicleStatus("Please check the vehicle details and try again.", isError: true);
+                    return;
+            }
+        }
+        else
+        {
+            AppSession.OfflineVehicle = (model, color, plate, seats);
+        }
+
+        savedVehicle = (model, color, plate, seats);
+        tbPlate.Text = plate;
+        ApplySeatLimit();
+        UpdateVehiclePreview();
+        ShowVehicleStatus($"Saved. Your trips now show {plate}.", isError: false);
     }
 }

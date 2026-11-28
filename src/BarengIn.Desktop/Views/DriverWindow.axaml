@@ -32,10 +32,11 @@
 
         <Grid Grid.Row="1" Margin="20,16,20,18" ColumnDefinitions="320,16,*">
             <!-- Post a trip -->
-            <Border Grid.Column="0" Classes="card" Padding="18,16">
+            <Border Grid.Column="0" Classes="card" Padding="14,8,14,14">
+                <TabControl x:Name="tabDriver" Classes="main" Padding="0,10,0,0">
+                <TabItem x:Name="tabPost" Header="Post a trip">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Post a trip" FontSize="17" FontWeight="Bold" Foreground="#14573B" />
+                    <StackPanel Spacing="12" Margin="4,0">
 
                         <StackPanel>
                             <TextBlock Classes="fieldLabel" Text="Pickup area" />
@@ -100,6 +101,55 @@
                         </Grid>
                     </StackPanel>
                 </ScrollViewer>
+                </TabItem>
+
+                <TabItem x:Name="tabVehicle" Header="My vehicle">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12" Margin="4,0">
+                        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                   Text="Riders see this on their trip card so they can spot your car at pickup." />
+
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Plate number" />
+                            <TextBox x:Name="tbPlate" PlaceholderText="e.g. AB 1234 XY" MaxLength="15"
+                                     TextChanged="VehicleField_Changed" />
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Make and model" />
+                            <TextBox x:Name="tbVehicleModel" PlaceholderText="e.g. Toyota Avanza" MaxLength="50"
+                                     TextChanged="VehicleField_Changed" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,10,*">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="fieldLabel" Text="Color" />
+                                <TextBox x:Name="tbVehicleColor" PlaceholderText="e.g. Silver" MaxLength="30"
+                                         TextChanged="VehicleField_Changed" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Classes="fieldLabel" Text="Passenger seats" />
+                                <NumericUpDown x:Name="nudCapacity" Minimum="1" Maximum="6" Value="4" FormatString="0"
+                                               HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Classes="soft">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="caps" Foreground="#14573B" Text="RIDERS WILL SEE" />
+                                <TextBlock x:Name="lblVehiclePreview" Foreground="#14573B" FontWeight="Medium"
+                                           TextWrapping="Wrap" FontSize="12.5" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="lblVehicleStatus" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
+
+                        <Button x:Name="btnSaveVehicle" Classes="primary" Content="Save vehicle"
+                                HorizontalAlignment="Stretch" Height="40" Click="btnSaveVehicle_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+                </TabItem>
+                </TabControl>
             </Border>
 
             <Grid Grid.Column="2" RowDefinitions="Auto,14,*">

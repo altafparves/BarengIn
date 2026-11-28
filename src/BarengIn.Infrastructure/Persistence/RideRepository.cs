@@ -14,6 +14,132 @@ public sealed class RideRepository
             ? departure.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
             : departure.ToString("ddd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
+    private static string PlaceholderPlate(int userId) => $"AB-{userId}-XY";
+
+    /// <summary>The driver's own (non-placeholder) vehicle, newest first.</summary>
+    private static string SelectDriverVehicleSql(string columns) => $@"
+        SELECT {columns}
+        FROM vehicle
+        WHERE driver_id = @uid
+          AND plate_number NOT LIKE 'AB-%-XY'
+        ORDER BY vehicle_id DESC
+        LIMIT 1;";
+
+    /// <summary>"ab1234xy" or "ab  1234 xy" become "AB 1234 XY". Returns null if it does not look like a plate.</summary>
+    public static string? NormalizePlate(string? raw)
+    {
+        string compact = System.Text.RegularExpressions.Regex.Replace((raw ?? "").ToUpperInvariant(), @"[^A-Z0-9]", "");
+        var m = System.Text.RegularExpressions.Regex.Match(compact, @"^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$");
+        if (!m.Success)
+        {
+            return null;
+        }
+
+        return string.Join(" ", new[] { m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value }.Where(p => p.Length > 0));
+    }
+
+    /// <summary>The vehicle a driver saved, or null when they have not added one yet.</summary>
+    public (string Model, string Color, string Plate, int Seats)? GetDriverVehicle(string driverNim)
+    {
+        using var conn = db.Open();
+        using var idCmd = new NpgsqlCommand("SELECT user_id FROM users WHERE ktm_number = @nim LIMIT 1;", conn);
+        idCmd.Parameters.AddWithValue("nim", driverNim.Trim());
+        if (idCmd.ExecuteScalar() is not int userId)
+        {
+            return null;
+        }
+
+        using var cmd = new NpgsqlCommand(SelectDriverVehicleSql("COALESCE(model, ''), COALESCE(color, ''), plate_number, seat_capacity"), conn);
+        cmd.Parameters.AddWithValue("uid", userId);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt16(3)) : null;
+    }
+
+    /// <summary>
+    /// Saves the driver's vehicle: updates their existing one or adds it. Returns "ok", "plate_taken"
+    /// (another driver already registered that plate), "invalid" or "not_found".
+    /// </summary>
+    public string SaveDriverVehicle(string driverNim, string model, string color, string plate, int seats)
+    {
+        string? normalizedPlate = NormalizePlate(plate);
+        model = (model ?? "").Trim();
+        color = (color ?? "").Trim();
+        if (normalizedPlate is null || model.Length == 0 || model.Length > 50 || color.Length > 30 || seats is < 1 or > 6)
+        {
+            return "invalid";
+        }
+
+        using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
+        using var idCmd = new NpgsqlCommand("SELECT user_id FROM users WHERE ktm_number = @nim LIMIT 1;", conn, tx);
+        idCmd.Parameters.AddWithValue("nim", driverNim.Trim());
+        if (idCmd.ExecuteScalar() is not int userId)
+        {
+            return "not_found";
+        }
+
+        using (var drvCmd = new NpgsqlCommand(@"
+            INSERT INTO driver (user_id, license_number)
+            VALUES (@uid, @lic)
+            ON CONFLICT (user_id) DO NOTHING;", conn, tx))
+        {
+            drvCmd.Parameters.AddWithValue("uid", userId);
+            drvCmd.Parameters.AddWithValue("lic", $"AB-{userId}-UGM");
+            drvCmd.ExecuteNonQuery();
+        }
+
+        using (var takenCmd = new NpgsqlCommand(
+            "SELECT 1 FROM vehicle WHERE plate_number = @plate AND driver_id <> @uid LIMIT 1;", conn, tx))
+        {
+            takenCmd.Parameters.AddWithValue("plate", normalizedPlate);
+            takenCmd.Parameters.AddWithValue("uid", userId);
+            if (takenCmd.ExecuteScalar() is not null)
+            {
+                return "plate_taken";
+            }
+        }
+
+        int? existingId;
+        using (var ownCmd = new NpgsqlCommand(SelectDriverVehicleSql("vehicle_id"), conn, tx))
+        {
+            ownCmd.Parameters.AddWithValue("uid", userId);
+            existingId = ownCmd.ExecuteScalar() as int?;
+        }
+
+        using (var saveCmd = existingId is int id
+            ? new NpgsqlCommand(@"
+                UPDATE vehicle SET plate_number = @plate, model = @model, color = @color, seat_capacity = @seats
+                WHERE vehicle_id = @id;", conn, tx)
+            : new NpgsqlCommand(@"
+                INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
+                VALUES (@uid, @plate, @model, @color, @seats);", conn, tx))
+        {
+            if (existingId is int vid)
+            {
+                saveCmd.Parameters.AddWithValue("id", vid);
+            }
+
+            saveCmd.Parameters.AddWithValue("uid", userId);
+            saveCmd.Parameters.AddWithValue("plate", normalizedPlate);
+            saveCmd.Parameters.AddWithValue("model", model);
+            saveCmd.Parameters.AddWithValue("color", color);
+            saveCmd.Parameters.AddWithValue("seats", (short)seats);
+            saveCmd.ExecuteNonQuery();
+        }
+
+        // Trips that have not left yet switch to the new vehicle, so riders see the right car.
+        using (var rideCmd = new NpgsqlCommand(@"
+            UPDATE ride SET vehicle_id = (" + SelectDriverVehicleSql("vehicle_id").Trim().TrimEnd(';') + @")
+            WHERE driver_id = @uid AND status = 'scheduled'::ride_status_type;", conn, tx))
+        {
+            rideCmd.Parameters.AddWithValue("uid", userId);
+            rideCmd.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return "ok";
+    }
+
     public static string MapRequestStatus(string? status)
     {
         string normalized = status?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -69,15 +195,23 @@ public sealed class RideRepository
             drvCmd.ExecuteNonQuery();
         }
 
+        // Use the vehicle the driver saved on the My vehicle tab; fall back to a placeholder only if none exists.
         int vehicleId;
-        using (var vehCmd = new NpgsqlCommand(@"
-            INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
-            VALUES (@uid, @plate, 'Mazda 6', 'Red', 4)
-            ON CONFLICT (plate_number) DO UPDATE SET model = EXCLUDED.model
-            RETURNING vehicle_id;", conn, tx))
+        using (var ownCmd = new NpgsqlCommand(SelectDriverVehicleSql("vehicle_id"), conn, tx))
         {
+            ownCmd.Parameters.AddWithValue("uid", userId);
+            vehicleId = ownCmd.ExecuteScalar() is int own ? own : 0;
+        }
+
+        if (vehicleId == 0)
+        {
+            using var vehCmd = new NpgsqlCommand(@"
+                INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
+                VALUES (@uid, @plate, 'Mazda 6', 'Red', 4)
+                ON CONFLICT (plate_number) DO UPDATE SET model = EXCLUDED.model
+                RETURNING vehicle_id;", conn, tx);
             vehCmd.Parameters.AddWithValue("uid", userId);
-            vehCmd.Parameters.AddWithValue("plate", $"AB-{userId}-XY");
+            vehCmd.Parameters.AddWithValue("plate", PlaceholderPlate(userId));
             vehicleId = (int)vehCmd.ExecuteScalar()!;
         }
 

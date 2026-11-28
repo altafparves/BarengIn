@@ -30,6 +30,9 @@ public static class AppSession
     /// <summary>Trip cards the passenger closed (declined, cancelled or rated) during this session.</summary>
     public static HashSet<int> DismissedTrips { get; private set; } = new();
 
+    /// <summary>The driver's vehicle while offline (sample mode); the database holds it otherwise.</summary>
+    public static (string Model, string Color, string Plate, int Seats)? OfflineVehicle { get; set; }
+
     public static void SignIn(User user)
     {
         SignIn(user, null, null, user.Bio);
@@ -89,9 +92,11 @@ public static class AppSession
         DriverTrips = new ObservableCollection<TripRow>();
         DriverRequests = new ObservableCollection<RequestItem>();
         SeededDriverTrip = null;
+        OfflineVehicle = null;
 
         if (CurrentUser is Driver driver && !AppDb.IsAvailable)
         {
+            OfflineVehicle = ("Mazda 6", "Red", "AB 1421 MZ", 4);
             SeededDriverTrip = new Trip(
                 driver.UserId,
                 driver.Vehicles[0].VehicleId,

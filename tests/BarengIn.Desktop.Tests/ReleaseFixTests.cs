@@ -209,4 +209,140 @@ public class ReleaseFixTests
         Assert.Equal("accepted", onBoard.RequestStatus);
         Assert.Equal("ongoing", onBoard.RideStatus);
     }
+
+    private static string RandomPlate() =>
+        $"B {Random.Shared.Next(1000, 9999)} {new string(Enumerable.Range(0, 3).Select(_ => (char)('A' + Random.Shared.Next(26))).ToArray())}";
+
+    [Theory]
+    [InlineData("ab1234xy", "AB 1234 XY")]
+    [InlineData("  b 9 x ", "B 9 X")]
+    [InlineData("AB-1421-MZ", "AB 1421 MZ")]
+    [InlineData("D 77", "D 77")]
+    [InlineData("1234 AB", null)]
+    [InlineData("ABC 12 XY", null)]
+    [InlineData("", null)]
+    public void NormalizePlate_AcceptsIndonesianPlates(string raw, string? expected)
+    {
+        Assert.Equal(expected, RideRepository.NormalizePlate(raw));
+    }
+
+    [Fact]
+    public void SavedVehicle_IsUsedForTrips_AndShownToPassengers()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var db = new Database(cs);
+        var users = new UserRepository(db);
+        var rides = new RideRepository(db);
+        rides.EnsureSeedData(Faculties.All);
+        string sfx = Guid.NewGuid().ToString("N")[..6];
+        string driver = $"VD/{sfx}", other = $"VO/{sfx}", pax = $"VP/{sfx}";
+        Assert.True(users.Register("Vehicle Driver", $"vd.{sfx}@ugm.ac.id", $"081{sfx}", "pw123", driver, "Engineering (FT)", "Driver"));
+        Assert.True(users.Register("Other Driver", $"vo.{sfx}@ugm.ac.id", $"082{sfx}", "pw123", other, "Engineering (FT)", "Driver"));
+        Assert.True(users.Register("Vehicle Pax", $"vp.{sfx}@ugm.ac.id", $"083{sfx}", "pw123", pax, "Engineering (FT)", "Passenger"));
+
+        Assert.Null(rides.GetDriverVehicle(driver));
+        string plate = RandomPlate();
+        Assert.Equal("invalid", rides.SaveDriverVehicle(driver, "Toyota Avanza", "Silver", "not a plate", 4));
+        Assert.Equal("invalid", rides.SaveDriverVehicle(driver, "", "Silver", plate, 4));
+        Assert.Equal("ok", rides.SaveDriverVehicle(driver, "Toyota Avanza", "Silver", plate.ToLowerInvariant(), 4));
+        Assert.Equal(("Toyota Avanza", "Silver", plate, 4), rides.GetDriverVehicle(driver));
+        Assert.Equal("plate_taken", rides.SaveDriverVehicle(other, "Honda Jazz", "White", plate, 4));
+
+        int rideId = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(2), 3, 5000m);
+        rides.InsertRequest(rideId, pax, "Pogung");
+        var trip = Assert.Single(rides.GetPassengerTrips(pax));
+        Assert.Equal(plate, trip.PlateNumber);
+        Assert.Equal("Toyota Avanza", trip.VehicleModel);
+
+        // Editing the vehicle updates it in place, and trips that have not left yet follow it.
+        string newPlate = RandomPlate();
+        Assert.Equal("ok", rides.SaveDriverVehicle(driver, "Toyota Avanza", "Black", newPlate, 5));
+        Assert.Equal(("Toyota Avanza", "Black", newPlate, 5), rides.GetDriverVehicle(driver));
+        trip = Assert.Single(rides.GetPassengerTrips(pax));
+        Assert.Equal(newPlate, trip.PlateNumber);
+        Assert.Equal("Black", trip.VehicleColor);
+    }
+
+    [AvaloniaFact]
+    public void DriverWithoutVehicle_IsSentToVehicleTab_ThenCanPostWithIt()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        string? prev = Environment.GetEnvironmentVariable("BARENGIN_DB");
+        try
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", cs);
+            AppDb.ResetAvailabilityCache();
+            Assert.True(AppDb.IsAvailable);
+            var db = new Database(cs);
+            string sfx = Guid.NewGuid().ToString("N")[..6];
+            string nim = $"VT/{sfx}";
+            Assert.True(new UserRepository(db).Register("Tab Driver", $"vt.{sfx}@ugm.ac.id", $"089{sfx}", "pw123", nim, "Engineering (FT)", "Driver"));
+            AppSession.Reset();
+            AppSession.SignIn(nim, "Driver");
+            var window = new DriverWindow();
+            window.Show();
+
+            window.Find<TextBox>("tbOrigin").Text = "Pogung";
+            window.Click("btnPost");
+            Assert.Same(window.Find<TabItem>("tabVehicle"), window.Find<TabControl>("tabDriver").SelectedItem);
+            Assert.True(window.Find<TextBlock>("lblVehicleStatus").IsVisible);
+            Assert.Empty(new RideRepository(db).GetDriverRides(nim));
+
+            window.Find<TextBox>("tbPlate").Text = "zz";
+            window.Click("btnSaveVehicle");
+            Assert.Null(new RideRepository(db).GetDriverVehicle(nim));
+
+            string plate = RandomPlate();
+            window.Find<TextBox>("tbPlate").Text = plate.Replace(" ", "").ToLowerInvariant();
+            window.Find<TextBox>("tbVehicleModel").Text = "Honda Brio";
+            window.Find<TextBox>("tbVehicleColor").Text = "Yellow";
+            window.Find<NumericUpDown>("nudCapacity").Value = 2;
+            window.Click("btnSaveVehicle");
+
+            Assert.Equal(plate, window.Find<TextBox>("tbPlate").Text);
+            Assert.Equal("Yellow Honda Brio · " + plate, window.Find<TextBlock>("lblVehiclePreview").Text);
+            Assert.Equal(("Honda Brio", "Yellow", plate, 2), new RideRepository(db).GetDriverVehicle(nim));
+            Assert.Equal(2, window.Find<NumericUpDown>("nudSeats").Maximum);
+
+            window.Find<TabControl>("tabDriver").SelectedItem = window.Find<TabItem>("tabPost");
+            window.Find<TextBox>("tbOrigin").Text = "Pogung";
+            window.Click("btnPost");
+            Assert.Single(new RideRepository(db).GetDriverRides(nim));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", prev);
+            AppDb.ResetAvailabilityCache();
+        }
+    }
+
+    [AvaloniaFact]
+    public void OfflineDriver_VehicleTab_ShowsSampleCar_AndRejectsBadPlate()
+    {
+        string? prev = Environment.GetEnvironmentVariable("BARENGIN_DB");
+        try
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", "Host=localhost;Port=5432;Database=barengin;Username=postgres;Password=PASSWORDHERE");
+            AppDb.ResetAvailabilityCache();
+            AppSession.Reset();
+            AppSession.SignIn("24/536741", "Driver");
+            var window = new DriverWindow();
+            window.Show();
+
+            Assert.Equal("AB 1421 MZ", window.Find<TextBox>("tbPlate").Text);
+            Assert.Equal("Red Mazda 6 · AB 1421 MZ", window.Find<TextBlock>("lblVehiclePreview").Text);
+
+            window.Find<TextBox>("tbPlate").Text = "12345";
+            window.Click("btnSaveVehicle");
+            Assert.Contains("plate", window.Find<TextBlock>("lblVehicleStatus").Text);
+            Assert.Equal("AB 1421 MZ", AppSession.OfflineVehicle?.Plate);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", prev);
+            AppDb.ResetAvailabilityCache();
+        }
+    }
 }
