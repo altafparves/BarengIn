@@ -37,6 +37,8 @@ public class AdminUserItem : INotifyPropertyChanged
     public string Initials => Display.Initials(FullName);
     public string RoleFacultySummary => $"{Nim}  ·  {Role}  ·  {Faculty}";
     public string KtmSummary => $"KTM file: {KtmFile}";
+    public string KtmFileName => Path.GetFileName(KtmFile);
+    public string? KtmImagePath => KtmStore.Find(Nim, KtmFile);
 
     public string Status
     {
@@ -50,6 +52,7 @@ public class AdminUserItem : INotifyPropertyChanged
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPending)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsVerified)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSuspended)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRejected)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanSuspend)));
             }
         }
@@ -58,6 +61,7 @@ public class AdminUserItem : INotifyPropertyChanged
     public bool IsPending => status.Equals("Pending", StringComparison.OrdinalIgnoreCase);
     public bool IsVerified => status.Equals("Verified", StringComparison.OrdinalIgnoreCase);
     public bool IsSuspended => status.Equals("Suspended", StringComparison.OrdinalIgnoreCase);
+    public bool IsRejected => status.Equals("Rejected", StringComparison.OrdinalIgnoreCase);
     public bool CanSuspend => !IsSuspended && !Role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
 
     public event PropertyChangedEventHandler? PropertyChanged;
