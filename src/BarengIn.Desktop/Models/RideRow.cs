@@ -1,3 +1,5 @@
+using BarengIn.Desktop.Logic;
+
 namespace BarengIn.Desktop.Models;
 
 public record RideRow(
@@ -32,6 +34,15 @@ public record RideRow(
             return string.Join("  ·  ", parts);
         }
     }
+
+    public string Initials => Display.Initials(Driver);
+    public string RouteText => $"{Pickup}  →  {Faculty}";
+    public string SeatsText => Seats == 1 ? "1 seat left" : $"{Seats} seats left";
+    public bool HasNim => !string.IsNullOrWhiteSpace(DriverNim);
+    public string HobbiesText => string.IsNullOrWhiteSpace(DriverHobbies) ? "" : "Hobbies: " + DriverHobbies;
+    public bool HasHobbies => !string.IsNullOrWhiteSpace(DriverHobbies);
+    public string BioText => string.IsNullOrWhiteSpace(DriverBio) ? "" : $"\u201C{DriverBio}\u201D";
+    public bool HasBio => !string.IsNullOrWhiteSpace(DriverBio);
 
     public bool HasDriverProfile => !string.IsNullOrWhiteSpace(DriverProfileSummary);
 }

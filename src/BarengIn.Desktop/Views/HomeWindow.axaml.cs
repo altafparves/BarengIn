@@ -187,9 +187,31 @@ public partial class HomeWindow : Window
             lvRides.ItemsSource = RideLogic.Find(faculty, dtpTime.SelectedTime ?? TimeSpan.Zero);
         }
 
+        UpdateResultsHeader(faculty);
+
         RefreshApprovedCo2FromDb();
         UpdateCo2Label();
         await UpdateRoutePreviewAsync(origin, faculty);
+    }
+
+    private void UpdateResultsHeader(string faculty)
+    {
+        int count = (lvRides.ItemsSource as System.Collections.IEnumerable)?.Cast<object>().Count() ?? 0;
+        string classTime = (dtpTime.SelectedTime ?? TimeSpan.Zero).ToString(@"hh\:mm");
+        lblResultsTitle.Text = count == 1 ? $"1 ride to {faculty}" : $"{count} rides to {faculty}";
+        lblResultsHint.Text = $"Leaving in time for your {classTime} class · verified UGM drivers only";
+        lblNoRides.IsVisible = count == 0;
+        lblSelectedRide.Text = count == 0
+            ? "No rides to request yet."
+            : "Pick a ride card above, then request a seat.";
+    }
+
+    private void lvRides_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (lvRides.SelectedItem is RideRow ride)
+        {
+            lblSelectedRide.Text = $"{ride.Driver} · {ride.Pickup} · departs {ride.Departs} · {ride.Cost} per seat";
+        }
     }
 
     private async Task UpdateRoutePreviewAsync(string origin, string faculty)

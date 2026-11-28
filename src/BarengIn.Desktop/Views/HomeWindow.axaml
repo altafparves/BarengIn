@@ -4,115 +4,148 @@
         xmlns:s="using:BarengIn.Infrastructure.Services"
         x:Class="BarengIn.Desktop.Views.HomeWindow"
         Title="BarengIn - Find a Ride"
-        Width="780" Height="620"
+        Width="1080" Height="700"
         MinWidth="760" MinHeight="580"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
         Background="#F4F8F6">
 
-    <Grid Margin="20" RowDefinitions="Auto,14,Auto,10,Auto,12,*,12,Auto">
-        <Border Grid.Row="0" Classes="card" Padding="16,12">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock x:Name="lblWelcome" Classes="heading" />
-                    <TextBlock Classes="muted" FontSize="12"
-                               Text="Find schedule-matched student carpools &amp; track your campus carbon impact."
-                               TextTrimming="CharacterEllipsis" />
+    <Grid RowDefinitions="Auto,*">
+        <!-- Header -->
+        <Border Grid.Row="0" Classes="appHeader">
+            <Grid ColumnDefinitions="Auto,12,*,Auto">
+                <Border Classes="logo">
+                    <TextBlock Text="B" FontWeight="Bold" FontSize="18" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblWelcome" FontSize="17" FontWeight="Bold" Foreground="#14573B" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"
+                               Text="Find schedule-matched student carpools &amp; track your campus carbon impact." />
                 </StackPanel>
-                <Button x:Name="btnProfile" Grid.Column="1" Classes="secondary" Content="Profile"
-                        Width="96" Height="36" VerticalAlignment="Center" Click="btnProfile_Click" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border Classes="pill" Padding="12,7" VerticalAlignment="Center">
+                        <TextBlock x:Name="lblCo2" FontWeight="SemiBold" FontSize="12.5" Foreground="#14573B" />
+                    </Border>
+                    <Button x:Name="btnProfile" Classes="secondary" Content="Profile" Width="84" Height="34" Click="btnProfile_Click" />
+                    <Button x:Name="btnLogout" Classes="secondary" Content="Logout" Width="84" Height="34" Click="btnLogout_Click" />
+                </StackPanel>
             </Grid>
         </Border>
 
-        <Border Grid.Row="2" Classes="card" Padding="16,14">
-            <Grid ColumnDefinitions="Auto,*,16,165" RowDefinitions="Auto,4,Auto,8,Auto,8,Auto">
-                <TextBlock Grid.Row="0" Classes="label" Text="Pickup area :" Margin="0,0,16,0" />
-                <TextBox x:Name="tbOrigin" Grid.Row="0" Grid.Column="1"
-                         PlaceholderText="Type area (e.g. pogu, jakal, seturan)..."
-                         TextChanged="tbOrigin_TextChanged" />
+        <Grid Grid.Row="1" Margin="20,16,20,18" ColumnDefinitions="300,16,*">
+            <!-- Search panel -->
+            <Border Grid.Column="0" Classes="card" Padding="18,16">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Where are you heading?" FontSize="17" FontWeight="Bold" Foreground="#14573B" />
 
-                <Border x:Name="bdrSuggestions" Grid.Row="2" Grid.Column="1"
-                        Background="White" BorderBrush="#228B5E" BorderThickness="1"
-                        CornerRadius="6" Padding="2" MaxHeight="165" IsVisible="False">
-                    <ListBox x:Name="lvSuggestions" Background="White"
-                             SelectionChanged="lvSuggestions_SelectionChanged">
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Pickup area" />
+                            <TextBox x:Name="tbOrigin"
+                                     PlaceholderText="e.g. Pogung, Jakal, Seturan"
+                                     TextChanged="tbOrigin_TextChanged" />
+                            <Border x:Name="bdrSuggestions" Margin="0,4,0,0"
+                                    Background="White" BorderBrush="#228B5E" BorderThickness="1"
+                                    CornerRadius="6" Padding="2" MaxHeight="165" IsVisible="False">
+                                <ListBox x:Name="lvSuggestions" Background="White"
+                                         SelectionChanged="lvSuggestions_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="s:PlaceSuggestion">
+                                            <StackPanel Spacing="1" Margin="2,2">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" />
+                                                <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="11"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Destination" />
+                            <ComboBox x:Name="cbFaculty" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Class starts" />
+                            <TimePicker x:Name="dtpTime" ClockIdentifier="24HourClock" SelectedTime="08:00:00"
+                                        HorizontalAlignment="Stretch" />
+                        </StackPanel>
+
+                        <Button x:Name="btnFind" Classes="primary" Content="Find rides"
+                                HorizontalAlignment="Stretch" Height="42" Click="btnFind_Click" />
+
+                        <Border Classes="soft">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="caps" Foreground="#14573B" Text="ROUTE ESTIMATE" />
+                                <TextBlock x:Name="lblRouteInfo" Foreground="#14573B" FontWeight="Medium" TextWrapping="Wrap" FontSize="12.5"
+                                           Text="Enter your pickup area and click Find rides to preview route distance, ETA, and CO2 saved." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Results -->
+            <Grid Grid.Column="2" RowDefinitions="Auto,10,*,12,Auto">
+                <StackPanel Grid.Row="0" Spacing="2">
+                    <TextBlock x:Name="lblResultsTitle" Text="Available rides" FontSize="19" FontWeight="Bold" Foreground="#14573B" />
+                    <TextBlock x:Name="lblResultsHint" Classes="muted" FontSize="12.5" TextWrapping="Wrap"
+                               Text="Search on the left to see verified UGM drivers going your way." />
+                </StackPanel>
+
+                <Panel Grid.Row="2">
+                    <ListBox x:Name="lvRides" Classes="cards" SelectionChanged="lvRides_SelectionChanged">
                         <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="s:PlaceSuggestion">
-                                <StackPanel Spacing="1" Margin="2,2">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" />
-                                    <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="11"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
+                            <DataTemplate x:DataType="m:RideRow">
+                                <Border Classes="itemCard">
+                                    <Grid ColumnDefinitions="*,14,Auto,18,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="5">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <Border Classes="avatar">
+                                                    <TextBlock Text="{Binding Initials}" />
+                                                </Border>
+                                                <StackPanel Spacing="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Driver}" FontWeight="Bold" FontSize="14.5" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding DriverNim}" IsVisible="{Binding HasNim}" Classes="muted" FontSize="11.5" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding RouteText}" FontWeight="SemiBold" Foreground="#14573B" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding HobbiesText}" IsVisible="{Binding HasHobbies}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding BioText}" IsVisible="{Binding HasBio}" Classes="muted" FontSize="12" FontStyle="Italic" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="84">
+                                            <TextBlock Classes="caps" Text="DEPARTS" />
+                                            <TextBlock Text="{Binding Departs}" FontSize="21" FontWeight="Bold" Foreground="#14573B" />
+                                            <TextBlock Text="{Binding SeatsText}" Classes="muted" FontSize="12" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4" Spacing="0" VerticalAlignment="Center" MinWidth="88">
+                                            <TextBlock Classes="caps" Text="PER SEAT" />
+                                            <TextBlock Text="{Binding Cost}" FontSize="17" FontWeight="Bold" Foreground="#14573B" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock x:Name="lblNoRides" IsVisible="False" Classes="muted" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="360"
+                               Text="No rides match this search yet. Try another pickup area or class time." />
+                </Panel>
+
+                <!-- Sticky request bar -->
+                <Border Grid.Row="4" Classes="card" Padding="14,10">
+                    <Grid ColumnDefinitions="*,12,Auto">
+                        <TextBlock x:Name="lblSelectedRide" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="#1D352B" FontWeight="Medium"
+                                   Text="Pick a ride card above, then request a seat." />
+                        <Button x:Name="btnRequest" Grid.Column="2" Classes="primary" Content="Request ride"
+                                Width="150" Height="40" Click="btnRequest_Click" />
+                    </Grid>
                 </Border>
-
-                <TextBlock Grid.Row="4" Classes="label" Text="Destination :" Margin="0,0,16,0" />
-                <ComboBox x:Name="cbFaculty" Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" />
-
-                <TextBlock Grid.Row="6" Classes="label" Text="Class starts :" Margin="0,0,16,0" />
-                <TimePicker x:Name="dtpTime" Grid.Row="6" Grid.Column="1" ClockIdentifier="24HourClock"
-                            SelectedTime="08:00:00" HorizontalAlignment="Left" />
-
-                <Button x:Name="btnFind" Grid.Row="0" Grid.RowSpan="7" Grid.Column="3" Classes="primary"
-                        Content="Find Rides" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                        Height="46" Click="btnFind_Click" />
             </Grid>
-        </Border>
-
-        <Border Grid.Row="4" Background="#E9F6EF" BorderBrush="#C2E2D0" BorderThickness="1"
-                CornerRadius="8" Padding="12,8">
-            <TextBlock x:Name="lblRouteInfo" Foreground="#14573B" FontWeight="Medium" TextWrapping="Wrap" FontSize="12"
-                       Text="Enter your pickup area and click Find Rides to preview route distance, ETA, and CO2 saved." />
-        </Border>
-
-        <Border Grid.Row="6" Classes="card" Padding="0" ClipToBounds="True">
-            <Grid RowDefinitions="Auto,*">
-                <Grid Background="#EDF4F0" Margin="0" ColumnDefinitions="120,120,145,70,58,*" Height="34">
-                    <TextBlock Grid.Column="0" Text="Driver" FontWeight="Bold" Foreground="#1E3A2F" VerticalAlignment="Center" Margin="14,0" />
-                    <TextBlock Grid.Column="1" Text="Pickup" FontWeight="Bold" Foreground="#1E3A2F" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Text="Faculty" FontWeight="Bold" Foreground="#1E3A2F" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="3" Text="Departs" FontWeight="Bold" Foreground="#1E3A2F" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="4" Text="Seats" FontWeight="Bold" Foreground="#1E3A2F" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="5" Text="Cost / Seat" FontWeight="Bold" Foreground="#1E3A2F" VerticalAlignment="Center" />
-                </Grid>
-                <ListBox x:Name="lvRides" Grid.Row="1" Background="White">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="m:RideRow">
-                            <Border BorderBrush="#EEF4F1" BorderThickness="0,0,0,1" Padding="4,6">
-                                <StackPanel Spacing="4">
-                                    <Grid ColumnDefinitions="108,120,145,70,58,*">
-                                        <TextBlock Grid.Column="0" Text="{Binding Driver}" FontWeight="Bold" Foreground="#14573B" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Pickup}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Faculty}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="3" Text="{Binding Departs}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="4" Text="{Binding Seats}" VerticalAlignment="Center" />
-                                        <Border Grid.Column="5" Classes="pill" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Cost}" FontWeight="Bold" Foreground="#14573B" FontSize="12" />
-                                        </Border>
-                                    </Grid>
-                                    <TextBlock Text="{Binding DriverProfileSummary}"
-                                               IsVisible="{Binding HasDriverProfile}"
-                                               Foreground="#228B5E" FontSize="11.5"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-        </Border>
-
-        <Grid Grid.Row="8" ColumnDefinitions="155,14,*,14,Auto">
-            <Button x:Name="btnRequest" Grid.Column="0" Classes="primary" Content="Request Ride"
-                    HorizontalAlignment="Stretch" Height="40" Click="btnRequest_Click" />
-            <Border Grid.Column="2" Background="#E6F5EE" BorderBrush="#C2E2D0" BorderThickness="1"
-                    CornerRadius="8" Padding="14,0" Height="40">
-                <TextBlock x:Name="lblCo2" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#14573B" />
-            </Border>
-            <Button x:Name="btnLogout" Grid.Column="4" Classes="secondary" Content="Logout"
-                    Width="100" Height="40" Click="btnLogout_Click" />
         </Grid>
     </Grid>
 </Window>
