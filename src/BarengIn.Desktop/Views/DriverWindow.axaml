@@ -111,28 +111,37 @@
                             <TextBlock x:Name="lblSeatSummary" Grid.Column="1" Classes="muted" FontSize="12" VerticalAlignment="Center" />
                         </Grid>
                         <Panel Grid.Row="2">
-                            <ListBox x:Name="lvTrips" Classes="cards" MaxHeight="170">
+                            <ListBox x:Name="lvTrips" Classes="cards" MaxHeight="200">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="m:TripRow">
                                         <Border Classes="itemCard" Padding="12,8">
-                                            <Grid ColumnDefinitions="*,16,Auto,16,Auto,16,Auto">
-                                                <StackPanel Spacing="0" VerticalAlignment="Center">
+                                            <Grid ColumnDefinitions="*,14,Auto,14,Auto,14,Auto,14,Auto">
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Pickup}" FontWeight="SemiBold" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis"
                                                                Text="{Binding Faculty, StringFormat='to {0}'}" />
+                                                    <Border Classes="status" Classes.pending="{Binding IsOngoing}" Margin="0,2,0,0">
+                                                        <TextBlock Text="{Binding StatusText}" />
+                                                    </Border>
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="2" Spacing="0">
+                                                <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center">
                                                     <TextBlock Classes="caps" Text="DEPARTS" />
                                                     <TextBlock Text="{Binding Departs}" FontWeight="Bold" FontSize="15" Foreground="#14573B" />
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="4" Spacing="0">
+                                                <StackPanel Grid.Column="4" Spacing="0" VerticalAlignment="Center">
                                                     <TextBlock Classes="caps" Text="SEATS" />
                                                     <TextBlock Text="{Binding Seats}" FontWeight="Bold" FontSize="15" Foreground="#1D352B" />
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="6" Spacing="0">
+                                                <StackPanel Grid.Column="6" Spacing="0" VerticalAlignment="Center">
                                                     <TextBlock Classes="caps" Text="PER SEAT" />
                                                     <TextBlock Text="{Binding Cost}" FontWeight="Bold" FontSize="15" Foreground="#14573B" />
                                                 </StackPanel>
+                                                <Panel Grid.Column="8" VerticalAlignment="Center" MinWidth="118">
+                                                    <Button Classes="primary" Content="Start trip" Height="34" HorizontalAlignment="Stretch"
+                                                            IsVisible="{Binding CanStart}" Click="btnStartTrip_Click" />
+                                                    <Button Classes="primary" Content="Complete trip" Height="34" HorizontalAlignment="Stretch"
+                                                            IsVisible="{Binding CanComplete}" Click="btnCompleteTrip_Click" />
+                                                </Panel>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -155,7 +164,7 @@
                                         <TextBlock x:Name="lblPendingCount" Text="0 pending" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Classes="muted" FontSize="12" Text="Check each rider's profile before approving." />
+                                <TextBlock Classes="muted" FontSize="12" Text="Check each rider's profile before approving. Press Start trip when you leave, Complete trip at campus." />
                             </StackPanel>
                             <Button x:Name="btnRefresh" Grid.Column="1" Classes="secondary" Content="Refresh"
                                     Width="88" Height="34" VerticalAlignment="Center" Click="btnRefresh_Click" />

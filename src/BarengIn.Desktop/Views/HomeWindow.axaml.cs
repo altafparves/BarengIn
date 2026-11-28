@@ -14,6 +14,9 @@ public partial class HomeWindow : Window
     private CancellationTokenSource? routeCts;
     private CancellationTokenSource? suggestCts;
     private bool suppressSuggestions;
+    private readonly DispatcherTimer tripPoll;
+    private MyTrip? currentTrip;
+    private int nextOfflineRequestId = -1;
 
     public HomeWindow()
     {
@@ -27,6 +30,159 @@ public partial class HomeWindow : Window
         {
             lblRouteInfo.Text = AppDb.StatusText;
         }
+
+        RefreshMyTrip();
+
+        // Keep "My trip" live while the window is open, so the rider sees Accepted / On the way without clicking.
+        tripPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        tripPoll.Tick += (_, _) =>
+        {
+            if (AppDb.IsAvailable && currentTrip is { IsActive: true })
+            {
+                RefreshMyTrip();
+            }
+        };
+        tripPoll.Start();
+    }
+
+    /// <summary>The trip currently shown on the "My trip" card, or null when the card is hidden.</summary>
+    public MyTrip? CurrentTrip => currentTrip;
+
+    /// <summary>Reloads the passenger's latest request and redraws the "My trip" card.</summary>
+    public void RefreshMyTrip()
+    {
+        List<MyTrip> all = AppSession.PassengerTrips;
+        if (AppDb.IsAvailable && !string.IsNullOrWhiteSpace(AppSession.Nim))
+        {
+            try
+            {
+                all = AppDb.Rides.GetPassengerTrips(AppSession.Nim).Select(MyTrip.FromRecord).ToList();
+            }
+            catch
+            {
+                // Keep showing the last known trip if the database is unreachable.
+                ShowTrip(currentTrip);
+                return;
+            }
+        }
+
+        var visible = all.Where(t => !AppSession.DismissedTrips.Contains(t.RequestId)).ToList();
+        ShowTrip(MyTrip.PickCurrent(visible));
+        RefreshApprovedCo2FromDb();
+        UpdateCo2Label();
+    }
+
+    private void ShowTrip(MyTrip? trip)
+    {
+        currentTrip = trip;
+        bdrMyTrip.IsVisible = trip is not null;
+        if (trip is null)
+        {
+            return;
+        }
+
+        lblTripStatus.Text = trip.StatusText;
+        bdrTripStatus.Classes.Set("pending", trip.Step == 0 || trip.Step == 2);
+        bdrTripStatus.Classes.Set("rejected", trip.Step < 0);
+        lblTripHeadline.Text = trip.Headline;
+        lblTripSubline.Text = trip.Subline;
+
+        int step = trip.Step;
+        var dots = new[] { dotStep0, dotStep1, dotStep2, dotStep3 };
+        var lines = new[] { lineStep1, lineStep2, lineStep3 };
+        var labels = new[] { lblStep0, lblStep1, lblStep2, lblStep3 };
+        for (int i = 0; i < dots.Length; i++)
+        {
+            bool reached = step >= i;
+            bool isCurrent = step == i && step < 3;
+            dots[i].Classes.Set("done", reached && !isCurrent);
+            dots[i].Classes.Set("current", isCurrent);
+            dots[i].Classes.Set("stopped", step < 0 && i == 1);
+            labels[i].Classes.Set("done", reached || (step < 0 && i <= 1));
+        }
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            lines[i].Classes.Set("done", step >= i + 1);
+        }
+
+        labels[1].Text = step < 0 ? (trip.IsCancelled ? "Cancelled" : "Declined") : "Accepted";
+
+        lblTripInitials.Text = Display.Initials(trip.DriverName);
+        lblTripDriver.Text = trip.DriverName;
+        lblTripVehicle.Text = trip.VehicleText + " · to " + trip.Destination;
+        lblTripPhone.Text = trip.ShowContact && !string.IsNullOrWhiteSpace(trip.DriverPhone)
+            ? "Contact: " + trip.DriverPhone
+            : "Contact shared after the driver accepts";
+        lblTripPlate.Text = string.IsNullOrWhiteSpace(trip.PlateNumber) ? "-" : trip.PlateNumber;
+        bdrPlate.IsVisible = !string.IsNullOrWhiteSpace(trip.PlateNumber);
+        lblTripFare.Text = trip.CostText + " · " + trip.Departs;
+
+        pnlRate.IsVisible = trip.CanRate;
+        lblRatePrompt.Text = $"How was your ride with {trip.DriverName}?";
+        lblRated.IsVisible = trip.IsCompleted && trip.MyRating is not null;
+        lblRated.Text = trip.MyRating is int score
+            ? $"You rated {trip.DriverName} {score} star{(score == 1 ? "" : "s")}. Thanks for riding together."
+            : "";
+        SetStars(trip.MyRating ?? 0);
+
+        btnTripRefresh.IsVisible = trip.IsActive;
+        btnTripDismiss.IsVisible = !trip.IsActive;
+    }
+
+    private void SetStars(int score)
+    {
+        var stars = new[] { btnRate1, btnRate2, btnRate3, btnRate4, btnRate5 };
+        for (int i = 0; i < stars.Length; i++)
+        {
+            stars[i].Classes.Set("lit", i < score);
+        }
+    }
+
+    private void btnTripRefresh_Click(object? sender, RoutedEventArgs e)
+    {
+        RefreshMyTrip();
+    }
+
+    private void btnTripDismiss_Click(object? sender, RoutedEventArgs e)
+    {
+        if (currentTrip is not null)
+        {
+            AppSession.DismissedTrips.Add(currentTrip.RequestId);
+        }
+
+        RefreshMyTrip();
+    }
+
+    private async void btnRate_Click(object? sender, RoutedEventArgs e)
+    {
+        if (currentTrip is not { CanRate: true } trip || sender is not Button { Tag: string tag } || !int.TryParse(tag, out int score))
+        {
+            return;
+        }
+
+        await RateCurrentTripAsync(trip, score);
+    }
+
+    /// <summary>Saves the passenger's 1 to 5 rating for the driver of a completed trip.</summary>
+    public async Task<bool> RateCurrentTripAsync(MyTrip trip, int score)
+    {
+        if (AppDb.IsAvailable && trip.RequestId > 0)
+        {
+            try
+            {
+                AppDb.Rides.RateDriver(trip.RideId, AppSession.Nim, score);
+            }
+            catch
+            {
+                await MessageBox.Show(this, "Could not save your rating. Check your connection and try again.");
+                return false;
+            }
+        }
+
+        trip.MyRating = score;
+        ShowTrip(trip);
+        return true;
     }
 
     private void RefreshApprovedCo2FromDb()
@@ -46,6 +202,7 @@ public partial class HomeWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        tripPoll.Stop();
         CancelAndClear(ref routeCts);
         CancelAndClear(ref suggestCts);
         base.OnClosed(e);
@@ -278,10 +435,24 @@ public partial class HomeWindow : Window
 
             RefreshApprovedCo2FromDb();
         }
+        else
+        {
+            AppSession.PassengerTrips.Insert(0, new MyTrip
+            {
+                RequestId = nextOfflineRequestId--,
+                RideId = ride.RideId,
+                DriverName = ride.Driver,
+                PickupAddress = pickup,
+                Destination = ride.Faculty,
+                Departs = ride.Departs,
+                CostText = ride.Cost,
+            });
+        }
 
-        // CO2 is never added on request: it only counts after the driver approves and the ride departs.
+        // CO2 is never added on request: it only counts once the driver completes the trip.
         UpdateCo2Label();
-        await MessageBox.Show(this, "Request sent to " + ride.Driver + ". Waiting for driver approval. CO2 saved is added after the ride departs.");
+        RefreshMyTrip();
+        lblSelectedRide.Text = "Request sent to " + ride.Driver + ". Follow it in My trip above.";
     }
 
     private void btnProfile_Click(object? sender, RoutedEventArgs e)

@@ -188,9 +188,10 @@ public sealed class RideRepository
             JOIN ride r  ON r.ride_id = rr.ride_id
             WHERE u.ktm_number = @nim
               AND rr.status = 'accepted'::request_status_type
-              AND r.departure_time <= @now;", conn);
+              AND r.status <> 'cancelled'::ride_status_type
+              AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now);", conn);
         cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
-        // CO2 only counts once the shared ride has actually departed (ride times are stored in local time).
+        // CO2 counts once the driver completes the trip, or once the departure time has passed (local time).
         cmd.Parameters.AddWithValue("now", DateTime.SpecifyKind(now ?? DateTime.Now, DateTimeKind.Unspecified));
 
         long approvedCount = cmd.ExecuteScalar() is long c ? c : 0L;
@@ -223,6 +224,153 @@ public sealed class RideRepository
         }
 
         return list;
+    }
+
+    /// <summary>Driver's active trips (scheduled or on the way) plus trips completed today, with their lifecycle status.</summary>
+    public List<(int RideId, string Origin, string Faculty, string Departs, int Seats, decimal Cost, string Status)> GetDriverActiveRides(string driverNim)
+    {
+        var list = new List<(int, string, string, string, int, decimal, string)>();
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            SELECT r.ride_id, r.origin_address, f.name, r.departure_time, r.available_seats, r.cost_per_seat, r.status::text
+            FROM ride r
+            JOIN users u ON u.user_id = r.driver_id
+            JOIN faculty f ON f.faculty_id = r.destination_faculty_id
+            WHERE u.ktm_number = @nim
+              AND (r.status IN ('scheduled', 'ongoing')
+                   OR (r.status = 'completed' AND r.departure_time >= @since))
+            ORDER BY r.departure_time;", conn);
+        cmd.Parameters.AddWithValue("nim", driverNim);
+        cmd.Parameters.AddWithValue("since", DateTime.SpecifyKind(DateTime.Today, DateTimeKind.Unspecified));
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add((
+                reader.GetInt32(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetDateTime(3).ToString("HH:mm"),
+                reader.GetInt16(4),
+                reader.GetDecimal(5),
+                reader.GetString(6)));
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// Moves a driver's ride through its lifecycle: scheduled -> ongoing -> completed (or scheduled -> cancelled).
+    /// Only the ride's own driver can change it, and only from the expected previous status.
+    /// </summary>
+    public bool UpdateRideStatus(int rideId, string driverNim, string newStatus)
+    {
+        string? from = newStatus switch
+        {
+            "ongoing" => "scheduled",
+            "completed" => "ongoing",
+            "cancelled" => "scheduled",
+            _ => null,
+        };
+        if (from is null)
+        {
+            return false;
+        }
+
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            UPDATE ride r
+            SET status = @to::ride_status_type
+            FROM users u
+            WHERE r.ride_id = @id
+              AND r.driver_id = u.user_id
+              AND u.ktm_number = @nim
+              AND r.status = @from::ride_status_type;", conn);
+        cmd.Parameters.AddWithValue("id", rideId);
+        cmd.Parameters.AddWithValue("nim", driverNim);
+        cmd.Parameters.AddWithValue("to", newStatus);
+        cmd.Parameters.AddWithValue("from", from);
+        return cmd.ExecuteNonQuery() == 1;
+    }
+
+    /// <summary>The passenger's recent requests with driver contact, vehicle and both statuses, newest first.</summary>
+    public List<PassengerTripRecord> GetPassengerTrips(string passengerNim, int limit = 10)
+    {
+        var list = new List<PassengerTripRecord>();
+        if (string.IsNullOrWhiteSpace(passengerNim))
+        {
+            return list;
+        }
+
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            SELECT rr.request_id, r.ride_id, d.full_name, d.phone_number,
+                   COALESCE(v.model, ''), COALESCE(v.color, ''), COALESCE(v.plate_number, ''),
+                   rr.pickup_address, f.name, r.departure_time, r.cost_per_seat,
+                   rr.status::text, r.status::text,
+                   (SELECT rt.score FROM rating rt
+                    WHERE rt.ride_id = r.ride_id AND rt.rater_id = p.user_id AND rt.rated_id = d.user_id
+                    LIMIT 1)
+            FROM ride_request rr
+            JOIN users p   ON p.user_id = rr.passenger_id
+            JOIN ride r    ON r.ride_id = rr.ride_id
+            JOIN users d   ON d.user_id = r.driver_id
+            JOIN faculty f ON f.faculty_id = r.destination_faculty_id
+            LEFT JOIN vehicle v ON v.vehicle_id = r.vehicle_id
+            WHERE p.ktm_number = @nim
+              AND rr.status <> 'cancelled'::request_status_type
+            ORDER BY rr.requested_at DESC, rr.request_id DESC
+            LIMIT @limit;", conn);
+        cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
+        cmd.Parameters.AddWithValue("limit", limit);
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(new PassengerTripRecord(
+                reader.GetInt32(0),
+                reader.GetInt32(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.GetString(5),
+                reader.GetString(6),
+                reader.GetString(7),
+                reader.GetString(8),
+                reader.GetDateTime(9),
+                reader.GetDecimal(10),
+                reader.GetString(11),
+                reader.GetString(12),
+                reader.IsDBNull(13) ? null : reader.GetInt16(13)));
+        }
+
+        return list;
+    }
+
+    /// <summary>Passenger rates the driver of a completed ride they were accepted on (1 to 5). One rating per ride.</summary>
+    public bool RateDriver(int rideId, string passengerNim, int score)
+    {
+        if (score is < 1 or > 5)
+        {
+            return false;
+        }
+
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            INSERT INTO rating (ride_id, rater_id, rated_id, score)
+            SELECT r.ride_id, p.user_id, r.driver_id, @score
+            FROM ride r
+            JOIN ride_request rr ON rr.ride_id = r.ride_id
+            JOIN users p ON p.user_id = rr.passenger_id
+            WHERE r.ride_id = @id
+              AND p.ktm_number = @nim
+              AND rr.status = 'accepted'::request_status_type
+              AND r.status = 'completed'::ride_status_type
+            ON CONFLICT (ride_id, rater_id, rated_id) DO NOTHING;", conn);
+        cmd.Parameters.AddWithValue("id", rideId);
+        cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
+        cmd.Parameters.AddWithValue("score", (short)score);
+        return cmd.ExecuteNonQuery() == 1;
     }
 
     public List<(int RequestId, int RideId, string PassengerName, string PickupAddress, string Faculty, string Status, string PassengerNim, string Hobbies, string Bio)> GetIncomingRequestsWithProfile(string driverNim)

@@ -192,6 +192,77 @@
             <Setter Property="Foreground" Value="#B42318" />
         </Style>
 
+        <!-- Trip progress (passenger "My trip") -->
+        <Style Selector="Border.dot">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#C9D6CF" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Border.dot.done">
+            <Setter Property="Background" Value="#14573B" />
+            <Setter Property="BorderBrush" Value="#14573B" />
+        </Style>
+        <Style Selector="Border.dot.current">
+            <Setter Property="Background" Value="#228B5E" />
+            <Setter Property="BorderBrush" Value="#CDEBDD" />
+            <Setter Property="BorderThickness" Value="3" />
+        </Style>
+        <Style Selector="Border.dot.stopped">
+            <Setter Property="Background" Value="#B42318" />
+            <Setter Property="BorderBrush" Value="#B42318" />
+        </Style>
+        <Style Selector="Border.line">
+            <Setter Property="Height" Value="3" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="Background" Value="#DDE6E1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.line.done">
+            <Setter Property="Background" Value="#14573B" />
+        </Style>
+        <Style Selector="TextBlock.stepLabel">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="#6B7C74" />
+        </Style>
+        <Style Selector="TextBlock.stepLabel.done">
+            <Setter Property="Foreground" Value="#1D352B" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.plate">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#1D352B" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="8,2" />
+        </Style>
+        <Style Selector="Border.plate > TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="#1D352B" />
+        </Style>
+        <Style Selector="Border.tripCard">
+            <Setter Property="BorderBrush" Value="#228B5E" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.star">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Foreground" Value="#C9D6CF" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.star:pointerover /template/ ContentPresenter, Button.star.lit /template/ ContentPresenter, Button.star:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#E0A100" />
+        </Style>
+        <Style Selector="Button.star:pointerover, Button.star.lit">
+            <Setter Property="Foreground" Value="#E0A100" />
+        </Style>
+
         <!-- Card lists: each item draws its own card; selection highlights the card border -->
         <Style Selector="ListBox.cards">
             <Setter Property="Background" Value="Transparent" />

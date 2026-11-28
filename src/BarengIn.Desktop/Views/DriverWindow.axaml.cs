@@ -216,7 +216,7 @@ public partial class DriverWindow : Window
             return;
         }
 
-        var dbTrips = AppDb.Rides.GetDriverRides(AppSession.Nim);
+        var dbTrips = AppDb.Rides.GetDriverActiveRides(AppSession.Nim);
         trips.Clear();
         foreach (var r in dbTrips)
         {
@@ -226,7 +226,8 @@ public partial class DriverWindow : Window
                 r.Departs,
                 r.Seats,
                 Display.Rupiah((int)r.Cost),
-                dbRideId: r.RideId));
+                dbRideId: r.RideId,
+                status: r.Status));
         }
 
         var dbRequests = AppDb.Rides.GetIncomingRequestsWithProfile(AppSession.Nim);
@@ -415,6 +416,66 @@ public partial class DriverWindow : Window
     {
         RejectCore(sender);
         UpdateSummary();
+    }
+
+    private async void btnStartTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is TripRow trip)
+        {
+            await AdvanceTripAsync(trip, "ongoing");
+        }
+    }
+
+    private async void btnCompleteTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is TripRow trip)
+        {
+            await AdvanceTripAsync(trip, "completed");
+        }
+    }
+
+    /// <summary>
+    /// Moves a posted trip along scheduled -> ongoing (driver on the way) -> completed.
+    /// Riders see the new status on their "My trip" card; CO2 is credited once the trip is completed.
+    /// </summary>
+    public async Task<bool> AdvanceTripAsync(TripRow trip, string newStatus)
+    {
+        if (AppDb.IsAvailable && trip.DbRideId > 0)
+        {
+            try
+            {
+                if (!AppDb.Rides.UpdateRideStatus(trip.DbRideId, AppSession.Nim, newStatus))
+                {
+                    await MessageBox.Show(this, "This trip changed somewhere else. The list has been refreshed.");
+                    RefreshFromDatabase();
+                    UpdateSummary();
+                    return false;
+                }
+
+                RefreshFromDatabase();
+                UpdateSummary();
+                return true;
+            }
+            catch
+            {
+                await MessageBox.Show(this, "Could not reach the database, so the trip status was not changed. Try again.");
+                return false;
+            }
+        }
+
+        bool allowed = (trip.Status, newStatus) switch
+        {
+            ("scheduled", "ongoing") => true,
+            ("ongoing", "completed") => true,
+            _ => false,
+        };
+        if (allowed)
+        {
+            trip.Status = newStatus;
+            UpdateSummary();
+        }
+
+        return allowed;
     }
 
     private void UpdateSummary()
