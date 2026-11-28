@@ -1,5 +1,8 @@
+using System.Collections.ObjectModel;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using BarengIn.Desktop.Models;
 using BarengIn.Domain;
 using BarengIn.Domain.Enums;
@@ -10,6 +13,8 @@ public partial class AdminWindow : Window
 {
     private int totalSharedRides = 47;
     private double totalCo2Kg = 56.4;
+    private readonly ObservableCollection<AdminUserItem> pendingQueue = new();
+    private Bitmap? previewBitmap;
 
     public AdminWindow()
     {
@@ -19,9 +24,157 @@ public partial class AdminWindow : Window
         AppSession.InitializeAdminStateIfNeeded();
         lvUsers.ItemsSource = AppSession.AdminUsers;
         lvLeaderboard.ItemsSource = AppSession.Leaderboard;
+        lvQueue.ItemsSource = pendingQueue;
 
         ReloadFromDatabaseIfAvailable();
         UpdateKpiCardsAndReportBanner();
+        RebuildQueue(null);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        imgKtm.Source = null;
+        previewBitmap?.Dispose();
+        previewBitmap = null;
+        base.OnClosed(e);
+    }
+
+    private AdminUserItem? SelectedReview => lvQueue.SelectedItem as AdminUserItem;
+
+    /// <summary>Refills the pending queue and keeps (or moves) the selection to a pending student.</summary>
+    private void RebuildQueue(AdminUserItem? preferred)
+    {
+        pendingQueue.Clear();
+        foreach (var u in AppSession.AdminUsers.Where(u => u.IsPending))
+        {
+            pendingQueue.Add(u);
+        }
+
+        lblQueueBadge.Text = pendingQueue.Count.ToString();
+        lblQueueCount.Text = pendingQueue.Count == 1 ? "1 waiting" : $"{pendingQueue.Count} waiting";
+        lblUsersBadge.Text = AppSession.AdminUsers.Count.ToString();
+        lblQueueEmpty.IsVisible = pendingQueue.Count == 0;
+
+        AdminUserItem? next = preferred is not null && pendingQueue.Contains(preferred)
+            ? preferred
+            : pendingQueue.FirstOrDefault();
+        lvQueue.SelectedItem = next;
+        ShowReview(next);
+    }
+
+    private void lvQueue_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        ShowReview(SelectedReview);
+    }
+
+    private void ShowReview(AdminUserItem? item)
+    {
+        grdReview.IsVisible = item is not null;
+        pnlReviewEmpty.IsVisible = item is null;
+
+        imgKtm.Source = null;
+        previewBitmap?.Dispose();
+        previewBitmap = null;
+
+        if (item is null)
+        {
+            return;
+        }
+
+        lblReviewInitials.Text = item.Initials;
+        lblReviewName.Text = item.FullName;
+        lblReviewStatus.Text = item.Status;
+        bdrReviewStatus.Classes.Set("pending", item.IsPending);
+        bdrReviewStatus.Classes.Set("rejected", item.IsRejected);
+        bdrReviewStatus.Classes.Set("suspended", item.IsSuspended);
+        lblReviewMeta.Text = $"{item.Nim}  ·  {item.Role}  ·  {item.Faculty}";
+        lblCheckName.Text = item.FullName;
+        lblCheckNim.Text = item.Nim;
+        lblCheckFaculty.Text = item.Faculty;
+        lblCheckRole.Text = item.Role;
+        lblCardName.Text = item.FullName;
+        lblCardNim.Text = item.Nim;
+        lblCardFaculty.Text = item.Faculty;
+        lblActionHint.Text = $"Verifying marks {item.FullName} as a trusted UGM student.";
+
+        string? path = item.KtmImagePath;
+        if (path is not null)
+        {
+            try
+            {
+                previewBitmap = new Bitmap(path);
+                imgKtm.Source = previewBitmap;
+            }
+            catch
+            {
+                previewBitmap = null;
+            }
+        }
+
+        bool hasPhoto = previewBitmap is not null;
+        imgKtm.IsVisible = hasPhoto;
+        vbKtmFallback.IsVisible = !hasPhoto;
+        lblKtmFile.Text = hasPhoto
+            ? item.KtmFileName + " · click the photo or Open full size to zoom"
+            : item.KtmFileName + " · original photo is not on this computer, showing the details the student submitted";
+
+        btnVerifySelected.IsVisible = item.IsPending;
+        btnRejectSelected.IsVisible = item.IsPending;
+        btnSuspendSelected.IsVisible = item.CanSuspend;
+    }
+
+    private void OpenKtmViewer(AdminUserItem item)
+    {
+        var viewer = new KtmViewerWindow($"KTM · {item.FullName} ({item.Nim})", item.KtmImagePath);
+        viewer.Show(this);
+    }
+
+    private void btnOpenKtm_Click(object? sender, RoutedEventArgs e)
+    {
+        if (SelectedReview is { } item)
+        {
+            OpenKtmViewer(item);
+        }
+    }
+
+    private void imgKtm_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (SelectedReview is { } item)
+        {
+            OpenKtmViewer(item);
+        }
+    }
+
+    private void btnViewKtm_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is AdminUserItem item)
+        {
+            OpenKtmViewer(item);
+        }
+    }
+
+    private void btnVerifySelected_Click(object? sender, RoutedEventArgs e)
+    {
+        if (SelectedReview is { } item)
+        {
+            SetVerification(item, VerificationStatus.Verified, "Verified");
+        }
+    }
+
+    private void btnRejectSelected_Click(object? sender, RoutedEventArgs e)
+    {
+        if (SelectedReview is { } item)
+        {
+            SetVerification(item, VerificationStatus.Rejected, "Rejected");
+        }
+    }
+
+    private void btnSuspendSelected_Click(object? sender, RoutedEventArgs e)
+    {
+        if (SelectedReview is { } item)
+        {
+            Suspend(item);
+        }
     }
 
     private Admin CurrentAdmin =>
@@ -126,14 +279,9 @@ public partial class AdminWindow : Window
             dashboardCo2);
     }
 
-    private void btnVerifyKtm_Click(object? sender, RoutedEventArgs e)
+    private void SetVerification(AdminUserItem item, VerificationStatus domainStatus, string uiStatus)
     {
-        if ((sender as Control)?.DataContext is not AdminUserItem item)
-        {
-            return;
-        }
-
-        if (!CurrentAdmin.VerifyKtm(item.UserId, VerificationStatus.Verified))
+        if (!CurrentAdmin.VerifyKtm(item.UserId, domainStatus))
         {
             return;
         }
@@ -142,7 +290,7 @@ public partial class AdminWindow : Window
         {
             try
             {
-                AppDb.Users.UpdateVerificationStatus(item.Nim, "Verified");
+                AppDb.Users.UpdateVerificationStatus(item.Nim, uiStatus);
             }
             catch
             {
@@ -150,47 +298,14 @@ public partial class AdminWindow : Window
             }
         }
 
-        AppDb.UpdateOfflineUserStatus(item.Nim, "Verified");
-        item.Status = "Verified";
+        AppDb.UpdateOfflineUserStatus(item.Nim, uiStatus);
+        item.Status = uiStatus;
         UpdateKpiCardsAndReportBanner();
+        RebuildQueue(null);
     }
 
-    private void btnRejectKtm_Click(object? sender, RoutedEventArgs e)
+    private void Suspend(AdminUserItem item)
     {
-        if ((sender as Control)?.DataContext is not AdminUserItem item)
-        {
-            return;
-        }
-
-        if (!CurrentAdmin.VerifyKtm(item.UserId, VerificationStatus.Rejected))
-        {
-            return;
-        }
-
-        if (AppDb.IsAvailable)
-        {
-            try
-            {
-                AppDb.Users.UpdateVerificationStatus(item.Nim, "Rejected");
-            }
-            catch
-            {
-                // Keep UI update resilient.
-            }
-        }
-
-        AppDb.UpdateOfflineUserStatus(item.Nim, "Rejected");
-        item.Status = "Rejected";
-        UpdateKpiCardsAndReportBanner();
-    }
-
-    private void btnSuspendUser_Click(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is not AdminUserItem item)
-        {
-            return;
-        }
-
         if (!CurrentAdmin.SuspendUser(item.UserId, "Policy or KTM violation"))
         {
             return;
@@ -211,6 +326,15 @@ public partial class AdminWindow : Window
         AppDb.UpdateOfflineUserStatus(item.Nim, "Suspended");
         item.Status = "Suspended";
         UpdateKpiCardsAndReportBanner();
+        RebuildQueue(null);
+    }
+
+    private void btnSuspendUser_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is AdminUserItem item)
+        {
+            Suspend(item);
+        }
     }
 
     private async void btnGenerateReport_Click(object? sender, RoutedEventArgs e)
@@ -221,8 +345,10 @@ public partial class AdminWindow : Window
 
     private void btnRefresh_Click(object? sender, RoutedEventArgs e)
     {
+        var keep = SelectedReview;
         ReloadFromDatabaseIfAvailable();
         UpdateKpiCardsAndReportBanner();
+        RebuildQueue(keep);
     }
 
     private void btnProfile_Click(object? sender, RoutedEventArgs e)
