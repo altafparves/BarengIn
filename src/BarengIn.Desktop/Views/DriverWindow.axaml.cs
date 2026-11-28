@@ -49,10 +49,20 @@ public partial class DriverWindow : Window
         {
             lblRouteInfo.Text = AppDb.StatusText;
         }
+
+        trips.CollectionChanged += (_, _) => UpdateSummary();
+        AppSession.DriverRequests.CollectionChanged += OnRequestsChanged;
+        UpdateSummary();
+    }
+
+    private void OnRequestsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        UpdateSummary();
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        AppSession.DriverRequests.CollectionChanged -= OnRequestsChanged;
         CancelAndClear(ref routeCts);
         CancelAndClear(ref suggestCts);
         base.OnClosed(e);
@@ -319,7 +329,7 @@ public partial class DriverWindow : Window
         await UpdateRoutePreviewAsync(origin, faculty);
     }
 
-    private void btnApprove_Click(object? sender, RoutedEventArgs e)
+    private void ApproveCore(object? sender)
     {
         if (((Button)sender!).DataContext is not RequestItem item)
         {
@@ -365,7 +375,7 @@ public partial class DriverWindow : Window
         }
     }
 
-    private void btnReject_Click(object? sender, RoutedEventArgs e)
+    private void RejectCore(object? sender)
     {
         if (((Button)sender!).DataContext is not RequestItem item)
         {
@@ -393,6 +403,32 @@ public partial class DriverWindow : Window
         {
             item.Status = "Rejected";
         }
+    }
+
+    private void btnApprove_Click(object? sender, RoutedEventArgs e)
+    {
+        ApproveCore(sender);
+        UpdateSummary();
+    }
+
+    private void btnReject_Click(object? sender, RoutedEventArgs e)
+    {
+        RejectCore(sender);
+        UpdateSummary();
+    }
+
+    private void UpdateSummary()
+    {
+        var requests = AppSession.DriverRequests;
+        int pending = requests.Count(r => r.IsPending);
+        int approved = requests.Count(r => r.IsApproved);
+        lblPendingCount.Text = $"{pending} pending";
+        lblNoRequests.IsVisible = requests.Count == 0;
+        lblNoTrips.IsVisible = trips.Count == 0;
+        lvTrips.IsVisible = trips.Count > 0;
+        lblSeatSummary.Text = trips.Count == 0
+            ? ""
+            : $"{trips.Count} trip{(trips.Count == 1 ? "" : "s")} · {approved} rider{(approved == 1 ? "" : "s")} approved";
     }
 
     private void btnProfile_Click(object? sender, RoutedEventArgs e)
