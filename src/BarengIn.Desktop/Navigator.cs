@@ -11,6 +11,11 @@ public static class Navigator
     public static void Go<T>(Window from) where T : Window, new()
     {
         var next = new T();
+        if (!AppDb.IsAvailable)
+        {
+            next.Title += " [OFFLINE DEMO: sample data, not saved]";
+        }
+
         Current = next;
         next.Show();
         from.Close();

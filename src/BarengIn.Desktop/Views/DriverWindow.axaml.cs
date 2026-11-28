@@ -44,6 +44,11 @@ public partial class DriverWindow : Window
         {
             // Keep offline session collections if database query fails.
         }
+
+        if (!AppDb.IsAvailable)
+        {
+            lblRouteInfo.Text = AppDb.StatusText;
+        }
     }
 
     protected override void OnClosed(EventArgs e)
@@ -94,7 +99,7 @@ public partial class DriverWindow : Window
         bdrSuggestions.IsVisible = localMatches.Count > 0;
 
         CancelAndClear(ref suggestCts);
-        if (query.Length < 3 || localMatches.Count >= 5)
+        if (query.Length < 3)
         {
             return;
         }

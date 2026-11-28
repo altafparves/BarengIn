@@ -227,7 +227,17 @@ public sealed class RouteApiService : IDisposable
                 : trimmedPickup;
 
             bool usedLocalLookup = false;
-            (double Lat, double Lon)? pickupCoords = await TryGeocodeAsync(trimmedPickup, ct).ConfigureAwait(false);
+            (double Lat, double Lon)? pickupCoords = null;
+
+            // Known UGM-area places have curated coordinates: use them directly so the real OSRM
+            // route comes back fast instead of waiting on up to three Nominatim lookups first.
+            if (_allowCoordinateFallback && TryGetKnownAreaCoordinates(trimmedPickup, out var knownCoords))
+            {
+                pickupCoords = knownCoords;
+                usedLocalLookup = true;
+            }
+
+            pickupCoords ??= await TryGeocodeAsync(trimmedPickup, ct).ConfigureAwait(false);
             if (pickupCoords is null && !string.Equals(expandedPickup, trimmedPickup, StringComparison.Ordinal))
             {
                 pickupCoords = await TryGeocodeAsync(expandedPickup, ct).ConfigureAwait(false);
@@ -382,11 +392,15 @@ public sealed class RouteApiService : IDisposable
         int maxResults = 6,
         CancellationToken ct = default)
     {
-        var results = SearchLocalPlaceSuggestions(query, maxResults).ToList();
-        if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 3 || results.Count >= maxResults)
+        var localMatches = SearchLocalPlaceSuggestions(query, maxResults);
+        if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 3)
         {
-            return results;
+            return localMatches;
         }
+
+        // Keep room for real OpenStreetMap results: at most half the list comes from the curated set.
+        int localCap = Math.Max(1, maxResults / 2);
+        var results = localMatches.Take(localCap).ToList();
 
         try
         {
@@ -419,9 +433,23 @@ public sealed class RouteApiService : IDisposable
                 }
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch
         {
-            // Keep instant local suggestions if live Nominatim autocomplete fails or is cancelled.
+            // Keep instant local suggestions if live Nominatim autocomplete fails.
+        }
+
+        foreach (PlaceSuggestion local in localMatches.Skip(localCap))
+        {
+            if (results.Count >= maxResults)
+            {
+                break;
+            }
+
+            results.Add(local);
         }
 
         return results;

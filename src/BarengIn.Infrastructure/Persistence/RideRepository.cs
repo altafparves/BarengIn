@@ -173,7 +173,7 @@ public sealed class RideRepository
             .Select(r => (r.RideId, r.DriverName, r.Faculty, r.Departs, r.Seats, r.Cost))
             .ToList();
 
-    public double GetApprovedPassengerCo2Saved(string passengerNim)
+    public double GetApprovedPassengerCo2Saved(string passengerNim, DateTime? now = null)
     {
         if (string.IsNullOrWhiteSpace(passengerNim))
         {
@@ -185,9 +185,13 @@ public sealed class RideRepository
             SELECT COUNT(*)
             FROM ride_request rr
             JOIN users u ON u.user_id = rr.passenger_id
+            JOIN ride r  ON r.ride_id = rr.ride_id
             WHERE u.ktm_number = @nim
-              AND rr.status = 'accepted'::request_status_type;", conn);
+              AND rr.status = 'accepted'::request_status_type
+              AND r.departure_time <= @now;", conn);
         cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
+        // CO2 only counts once the shared ride has actually departed (ride times are stored in local time).
+        cmd.Parameters.AddWithValue("now", DateTime.SpecifyKind(now ?? DateTime.Now, DateTimeKind.Unspecified));
 
         long approvedCount = cmd.ExecuteScalar() is long c ? c : 0L;
         return Math.Round(approvedCount * 1.2, 2, MidpointRounding.AwayFromZero);
@@ -442,7 +446,23 @@ public sealed class RideRepository
             }
         }
 
-        double totalCo2 = Math.Round(Math.Max(loggedCo2, (totalRides + approvedRequests) * 1.2), 2, MidpointRounding.AwayFromZero);
+        // Only approved passengers on rides that have already departed count as CO2 saved.
+        int departedApprovedRequests = 0;
+        using (var depCmd = new NpgsqlCommand(@"
+            SELECT COUNT(*)
+            FROM ride_request rr
+            JOIN ride r ON r.ride_id = rr.ride_id
+            WHERE rr.status = 'accepted'::request_status_type
+              AND r.departure_time <= @now;", conn))
+        {
+            depCmd.Parameters.AddWithValue("now", DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified));
+            if (depCmd.ExecuteScalar() is long dc)
+            {
+                departedApprovedRequests = (int)dc;
+            }
+        }
+
+        double totalCo2 = Math.Round(Math.Max(loggedCo2, departedApprovedRequests * 1.2), 2, MidpointRounding.AwayFromZero);
 
         var leaderboard = new List<(string Name, string Nim, string Faculty, string Role, int SharedRides, double Co2SavedKg)>();
         using (var lbCmd = new NpgsqlCommand(@"
@@ -450,14 +470,17 @@ public sealed class RideRepository
                    COALESCE(u.ktm_number, '-'),
                    COALESCE(f.name, 'Engineering (FT)'),
                    u.role::text,
-                   (SELECT COUNT(*) FROM ride r WHERE r.driver_id = u.user_id)
-                   + (SELECT COUNT(*) FROM ride_request rr WHERE rr.passenger_id = u.user_id AND rr.status = 'accepted'::request_status_type) AS shared_count
+                   (SELECT COUNT(*) FROM ride_request rr JOIN ride r ON r.ride_id = rr.ride_id
+                     WHERE r.driver_id = u.user_id AND rr.status = 'accepted'::request_status_type AND r.departure_time <= @now)
+                   + (SELECT COUNT(*) FROM ride_request rr JOIN ride r ON r.ride_id = rr.ride_id
+                     WHERE rr.passenger_id = u.user_id AND rr.status = 'accepted'::request_status_type AND r.departure_time <= @now) AS shared_count
             FROM users u
             LEFT JOIN faculty f ON f.faculty_id = u.faculty_id
             WHERE u.role IN ('driver'::user_role_type, 'passenger'::user_role_type)
             ORDER BY shared_count DESC, u.full_name ASC
             LIMIT 10;", conn))
         {
+            lbCmd.Parameters.AddWithValue("now", DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified));
             using var r = lbCmd.ExecuteReader();
             while (r.Read())
             {
