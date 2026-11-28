@@ -283,6 +283,14 @@ public partial class DriverWindow : Window
         }
 
         TimeSpan time = dtpTime.SelectedTime ?? TimeSpan.Zero;
+
+        // Posting 07:30 in the evening means tomorrow's 07:30, not a trip that already left today.
+        DateTime departure = DateTime.Today.Add(time);
+        if (departure < DateTime.Now)
+        {
+            departure = departure.AddDays(1);
+        }
+
         string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
         int seats = (int)(nudSeats.Value ?? 1);
         int cost = (int)(nudCost.Value ?? 0);
@@ -293,7 +301,7 @@ public partial class DriverWindow : Window
             origin,
             new GeoPoint(-7.75, 110.38),
             Guid.Empty,
-            DateTime.Today.Add(time),
+            departure,
             seats,
             cost);
 
@@ -303,7 +311,7 @@ public partial class DriverWindow : Window
             try
             {
                 AppDb.Rides.EnsureSeedData(Faculties.All);
-                AppDb.Rides.InsertRide(AppSession.Nim, origin, faculty, DateTime.Today.Add(time), seats, cost);
+                AppDb.Rides.InsertRide(AppSession.Nim, origin, faculty, departure, seats, cost);
                 RefreshFromDatabase();
                 refreshedFromDb = true;
             }

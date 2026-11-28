@@ -42,7 +42,7 @@ public sealed class MyTrip
         PlateNumber = r.PlateNumber,
         PickupAddress = r.PickupAddress,
         Destination = r.Destination,
-        Departs = r.DepartureTime.ToString("HH:mm"),
+        Departs = RideRepository.FormatDeparture(r.DepartureTime),
         CostText = Display.Rupiah((int)r.CostPerSeat),
         RequestStatus = r.RequestStatus.ToLowerInvariant(),
         RideStatus = r.RideStatus.ToLowerInvariant(),

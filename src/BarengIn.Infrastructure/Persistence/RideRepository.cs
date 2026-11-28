@@ -8,6 +8,12 @@ public sealed class RideRepository
 
     public RideRepository(Database db) => this.db = db;
 
+    /// <summary>"07:30" for today; "Sun 07:30" for any other day, so a trip for tomorrow morning is not mistaken for today.</summary>
+    public static string FormatDeparture(DateTime departure, DateTime? today = null) =>
+        departure.Date == (today ?? DateTime.Today)
+            ? departure.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : departure.ToString("ddd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
     public static string MapRequestStatus(string? status)
     {
         string normalized = status?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -142,7 +148,7 @@ public sealed class RideRepository
             string driverNim = reader.GetString(7);
             string driverHobbies = reader.GetString(8);
             string driverBio = reader.GetString(9);
-            list.Add((rideId, driverName, origin, fac, dep.ToString("HH:mm"), seats, cost, driverNim, driverHobbies, driverBio));
+            list.Add((rideId, driverName, origin, fac, FormatDeparture(dep), seats, cost, driverNim, driverHobbies, driverBio));
         }
 
         if (!string.IsNullOrWhiteSpace(pickupQuery))
@@ -220,7 +226,7 @@ public sealed class RideRepository
             DateTime dep = reader.GetDateTime(3);
             int seats = reader.GetInt16(4);
             decimal cost = reader.GetDecimal(5);
-            list.Add((rideId, origin, fac, dep.ToString("HH:mm"), seats, cost));
+            list.Add((rideId, origin, fac, FormatDeparture(dep), seats, cost));
         }
 
         return list;
@@ -250,7 +256,7 @@ public sealed class RideRepository
                 reader.GetInt32(0),
                 reader.GetString(1),
                 reader.GetString(2),
-                reader.GetDateTime(3).ToString("HH:mm"),
+                FormatDeparture(reader.GetDateTime(3)),
                 reader.GetInt16(4),
                 reader.GetDecimal(5),
                 reader.GetString(6)));
@@ -278,6 +284,7 @@ public sealed class RideRepository
         }
 
         using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
         using var cmd = new NpgsqlCommand(@"
             UPDATE ride r
             SET status = @to::ride_status_type
@@ -285,12 +292,29 @@ public sealed class RideRepository
             WHERE r.ride_id = @id
               AND r.driver_id = u.user_id
               AND u.ktm_number = @nim
-              AND r.status = @from::ride_status_type;", conn);
+              AND r.status = @from::ride_status_type;", conn, tx);
         cmd.Parameters.AddWithValue("id", rideId);
         cmd.Parameters.AddWithValue("nim", driverNim);
         cmd.Parameters.AddWithValue("to", newStatus);
         cmd.Parameters.AddWithValue("from", from);
-        return cmd.ExecuteNonQuery() == 1;
+        if (cmd.ExecuteNonQuery() != 1)
+        {
+            return false;
+        }
+
+        // Once the trip leaves (or is cancelled), riders still waiting can no longer join:
+        // decline their requests so their "My trip" card stops saying "Waiting for driver".
+        using (var closeCmd = new NpgsqlCommand(@"
+            UPDATE ride_request
+            SET status = 'rejected'::request_status_type, responded_at = now()
+            WHERE ride_id = @id AND status = 'pending'::request_status_type;", conn, tx))
+        {
+            closeCmd.Parameters.AddWithValue("id", rideId);
+            closeCmd.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return true;
     }
 
     /// <summary>The passenger's recent requests with driver contact, vehicle and both statuses, newest first.</summary>
@@ -495,9 +519,10 @@ public sealed class RideRepository
             int rideId;
             string currentStatus;
             short availableSeats;
+            string rideStatus;
 
             using (var lockCmd = new NpgsqlCommand(@"
-                SELECT rr.ride_id, rr.status::text, r.available_seats
+                SELECT rr.ride_id, rr.status::text, r.available_seats, r.status::text
                 FROM ride_request rr
                 JOIN ride r ON r.ride_id = rr.ride_id
                 WHERE rr.request_id = @id
@@ -513,9 +538,11 @@ public sealed class RideRepository
                 rideId = reader.GetInt32(0);
                 currentStatus = reader.GetString(1);
                 availableSeats = reader.GetInt16(2);
+                rideStatus = reader.GetString(3);
             }
 
-            if (currentStatus != "pending" || availableSeats <= 0)
+            // A rider can only be added before the trip starts.
+            if (currentStatus != "pending" || availableSeats <= 0 || rideStatus != "scheduled")
             {
                 return false;
             }
@@ -601,7 +628,8 @@ public sealed class RideRepository
             FROM ride_request rr
             JOIN ride r ON r.ride_id = rr.ride_id
             WHERE rr.status = 'accepted'::request_status_type
-              AND r.departure_time <= @now;", conn))
+              AND r.status <> 'cancelled'::ride_status_type
+              AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now);", conn))
         {
             depCmd.Parameters.AddWithValue("now", DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified));
             if (depCmd.ExecuteScalar() is long dc)
@@ -619,9 +647,11 @@ public sealed class RideRepository
                    COALESCE(f.name, 'Engineering (FT)'),
                    u.role::text,
                    (SELECT COUNT(*) FROM ride_request rr JOIN ride r ON r.ride_id = rr.ride_id
-                     WHERE r.driver_id = u.user_id AND rr.status = 'accepted'::request_status_type AND r.departure_time <= @now)
+                     WHERE r.driver_id = u.user_id AND rr.status = 'accepted'::request_status_type
+                       AND r.status <> 'cancelled'::ride_status_type AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now))
                    + (SELECT COUNT(*) FROM ride_request rr JOIN ride r ON r.ride_id = rr.ride_id
-                     WHERE rr.passenger_id = u.user_id AND rr.status = 'accepted'::request_status_type AND r.departure_time <= @now) AS shared_count
+                     WHERE rr.passenger_id = u.user_id AND rr.status = 'accepted'::request_status_type
+                       AND r.status <> 'cancelled'::ride_status_type AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now)) AS shared_count
             FROM users u
             LEFT JOIN faculty f ON f.faculty_id = u.faculty_id
             WHERE u.role IN ('driver'::user_role_type, 'passenger'::user_role_type)

@@ -493,7 +493,7 @@ public class ScreenBehaviorTests
 
         Assert.True(home.CanResize);
         Assert.Equal(760, home.MinWidth);
-        Assert.Equal(580, home.MinHeight);
+        Assert.Equal(660, home.MinHeight);
 
         Assert.True(driver.CanResize);
         Assert.Equal(860, driver.MinWidth);

@@ -126,7 +126,9 @@
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center">
                                                     <TextBlock Classes="caps" Text="DEPARTS" />
-                                                    <TextBlock Text="{Binding Departs}" FontWeight="Bold" FontSize="15" Foreground="#14573B" />
+                                                    <!-- A trip on another day shows "Sun 07:30"; wrap it onto two lines so the card keeps its width. -->
+                                                    <TextBlock Text="{Binding Departs}" FontWeight="Bold" FontSize="15" Foreground="#14573B"
+                                                               TextWrapping="Wrap" MaxWidth="56" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="4" Spacing="0" VerticalAlignment="Center">
                                                     <TextBlock Classes="caps" Text="SEATS" />
@@ -164,7 +166,7 @@
                                         <TextBlock x:Name="lblPendingCount" Text="0 pending" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Classes="muted" FontSize="12" Text="Check each rider's profile before approving. Press Start trip when you leave, Complete trip at campus." />
+                                <TextBlock Classes="muted" FontSize="12" Text="Check each rider's profile before approving. Press Start trip when you leave, Complete trip at campus." TextWrapping="Wrap" />
                             </StackPanel>
                             <Button x:Name="btnRefresh" Grid.Column="1" Classes="secondary" Content="Refresh"
                                     Width="88" Height="34" VerticalAlignment="Center" Click="btnRefresh_Click" />

@@ -5,7 +5,7 @@
         x:Class="BarengIn.Desktop.Views.HomeWindow"
         Title="BarengIn - Find a Ride"
         Width="1080" Height="700"
-        MinWidth="760" MinHeight="580"
+        MinWidth="760" MinHeight="660"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
         Background="#F4F8F6">
