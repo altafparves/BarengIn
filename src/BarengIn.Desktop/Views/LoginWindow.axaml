@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="BarengIn.Desktop.Views.LoginWindow"
         Title="BarengIn - Login"
-        Width="390" Height="490"
+        Width="390" Height="530"
         MinWidth="340" MinHeight="430"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
@@ -48,6 +48,9 @@
 
             <Button x:Name="btnRegister" Classes="link" Content="No account yet? Create one"
                     HorizontalAlignment="Center" Margin="0,4,0,0" Click="btnRegister_Click" />
+
+            <TextBlock x:Name="lblDbStatus" Classes="muted" FontSize="11" TextWrapping="Wrap"
+                       HorizontalAlignment="Center" TextAlignment="Center" Text="Checking database connection..." />
         </StackPanel>
     </Border>
 </Window>

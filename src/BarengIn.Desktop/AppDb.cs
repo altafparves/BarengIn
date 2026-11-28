@@ -21,6 +21,35 @@ public static class AppDb
 
     private static bool? cachedAvailable;
 
+    /// <summary>Why the last connection attempt failed, or null when connected or not configured.</summary>
+    public static string? LastConnectionError { get; private set; }
+
+    /// <summary>One-line, user-facing description of where data comes from.</summary>
+    public static string StatusText
+    {
+        get
+        {
+            if (IsAvailable)
+            {
+                string host;
+                try
+                {
+                    host = new NpgsqlConnectionStringBuilder(ConnectionString).Host ?? "database";
+                }
+                catch
+                {
+                    host = "database";
+                }
+
+                return "Connected to live database (" + host + ")";
+            }
+
+            return IsDatabaseConfigured
+                ? "OFFLINE DEMO MODE: can't reach the database, showing sample data. " + (LastConnectionError ?? "")
+                : "OFFLINE DEMO MODE: no database configured, showing sample data.";
+        }
+    }
+
     public static string? ConfigFilePath { get; set; }
 
     public static string ConnectionString
@@ -92,10 +121,12 @@ public static class AppDb
                 using var conn = new NpgsqlConnection(builder.ConnectionString);
                 conn.Open();
                 cachedAvailable = true;
+                LastConnectionError = null;
             }
-            catch
+            catch (Exception ex)
             {
                 cachedAvailable = false;
+                LastConnectionError = ex.Message;
             }
 
             return cachedAvailable.Value;

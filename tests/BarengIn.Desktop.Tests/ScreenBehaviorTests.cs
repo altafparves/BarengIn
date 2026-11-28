@@ -60,14 +60,15 @@ public class ScreenBehaviorTests
     }
 
     [AvaloniaFact]
-    public void Home_RequestWithSelection_AddsCo2()
+    public void Home_RequestWithSelection_DoesNotAddCo2BeforeApprovalAndDeparture()
     {
         var home = NewHome();
         home.Find<TextBox>("tbOrigin").Text = "Jakal Km 5";
         home.Click("btnFind");
         home.Find<ListBox>("lvRides").SelectedIndex = 0;
         home.Click("btnRequest");
-        Assert.Equal("Estimated CO2 saved: 1.2 kg", home.Find<TextBlock>("lblCo2").Text);
+        Assert.Equal(0, AppSession.Co2Saved);
+        Assert.Equal("Estimated CO2 saved: 0.0 kg", home.Find<TextBlock>("lblCo2").Text);
     }
 
     [AvaloniaFact]
