@@ -315,7 +315,7 @@ public sealed class MapView : Control
     /// </summary>
     private static bool DrawGoogleStatic(DrawingContext context, int zoom, double cx, double cy, double w, double h)
     {
-        string? apiKey = AppDb.GoogleMapsKey;
+        string? apiKey = RouteApiService.GoogleMapsEnabled ? AppDb.GoogleMapsKey : null;
         if (!TilesEnabled || string.IsNullOrWhiteSpace(apiKey))
         {
             return false;

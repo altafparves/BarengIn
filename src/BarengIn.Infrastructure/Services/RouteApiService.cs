@@ -39,10 +39,18 @@ public sealed class RouteApiService : IDisposable
     /// </summary>
     public static Func<string?> GoogleMapsKeyProvider { get; set; } = () => null;
 
+    /// <summary>Turns Google off even when a key is configured (the test suite does this so fakes stay in charge).</summary>
+    public static bool GoogleMapsEnabled { get; set; } = true;
+
     private static string? GoogleKey
     {
         get
         {
+            if (!GoogleMapsEnabled)
+            {
+                return null;
+            }
+
             try
             {
                 string? k = GoogleMapsKeyProvider();
