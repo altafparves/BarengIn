@@ -48,7 +48,7 @@ DROP TYPE IF EXISTS user_role_type;
 -- ENUM TYPES
 -- ---------------------------------------------------------------
 CREATE TYPE user_role_type           AS ENUM ('passenger', 'driver', 'admin');
-CREATE TYPE verification_status_type AS ENUM ('unverified', 'pending', 'verified', 'rejected');
+CREATE TYPE verification_status_type AS ENUM ('unverified', 'pending', 'verified', 'rejected', 'suspended');
 CREATE TYPE ktm_status_type          AS ENUM ('pending', 'approved', 'rejected');
 CREATE TYPE admin_level_type         AS ENUM ('staff', 'super_admin');
 CREATE TYPE ride_status_type         AS ENUM ('scheduled', 'ongoing', 'completed', 'cancelled');

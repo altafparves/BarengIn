@@ -79,10 +79,12 @@ public partial class LoginWindow : Window
             return;
         }
 
-        // An admin suspends an account (or rejects its KTM) by setting it to rejected: it can no longer sign in.
+        // Suspended accounts and rejected KTMs can no longer sign in.
         if (AppDb.IsAvailable && (user.IsSuspended || user.Status == BarengIn.Domain.Enums.VerificationStatus.Rejected))
         {
-            await MessageBox.Show(this, "This account is suspended or its KTM was rejected. Please contact a BarengIn admin.");
+            await MessageBox.Show(this, user.IsSuspended
+                ? "This account has been suspended by a BarengIn admin. Please contact an admin."
+                : "Your KTM was rejected, so this account can't sign in. Please contact a BarengIn admin.");
             return;
         }
 

@@ -484,4 +484,99 @@ public class ReleaseFixTests
             AppDb.ResetAvailabilityCache();
         }
     }
+
+    [Fact]
+    public void Suspended_IsItsOwnStatus_AndCanBeLifted()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var users = new UserRepository(new Database(cs));
+        string nim = RegisterVerified(users, cs, "Suspend Status");
+
+        Assert.True(users.UpdateVerificationStatus(nim, "Suspended"));
+        Assert.Equal("Suspended", users.GetAllUsersForAdmin().Single(u => u.Nim == nim).VerificationStatus);
+        var suspended = users.Authenticate(nim, "pw123");
+        Assert.True(suspended!.IsSuspended);
+
+        Assert.True(users.UpdateVerificationStatus(nim, "Verified"));
+        Assert.Equal("Verified", users.GetAllUsersForAdmin().Single(u => u.Nim == nim).VerificationStatus);
+        Assert.False(users.Authenticate(nim, "pw123")!.IsSuspended);
+    }
+
+    [AvaloniaFact]
+    public void PendingKtm_CannotRequestOrBookRides()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        string? prev = Environment.GetEnvironmentVariable("BARENGIN_DB");
+        try
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", cs);
+            AppDb.ResetAvailabilityCache();
+            var db = new Database(cs);
+            var users = new UserRepository(db);
+            var rides = new RideRepository(db);
+            rides.EnsureSeedData(Faculties.All);
+            string driver = RegisterVerified(users, cs, "Open Driver");
+            int ride = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(2), 3, 5000m);
+            string sfx = Guid.NewGuid().ToString("N")[..6];
+            string pending = $"PK/{sfx}";
+            Assert.True(users.Register("Pending Ktm", $"pk.{sfx}@ugm.ac.id", $"089{sfx}", "pw123", pending, "Engineering (FT)", "Passenger"));
+
+            AppSession.Reset();
+            var login = new LoginWindow();
+            login.Show();
+            login.Find<TextBox>("tbUsername").Text = pending;
+            login.Find<TextBox>("tbPassword").Text = "pw123";
+            login.Click("btnLogin");
+            var home = Assert.IsType<HomeWindow>(Navigator.Current);
+
+            home.Find<TextBox>("tbOrigin").Text = "Pogung";
+            home.Click("btnFind");
+            var list = home.Find<ListBox>("lvRides");
+            list.SelectedItem = list.ItemsSource!.Cast<RideRow>().First(r => r.RideId == ride);
+            home.Click("btnRequest");
+            Assert.Empty(rides.GetPassengerTrips(pending));
+
+            home.Find<TextBox>("tbBookPickup").Text = "Pogung";
+            home.Click("btnBook");
+            Assert.Null(new DemandRepository(db).GetActiveBooking(pending));
+            Assert.NotEmpty(home.OwnedWindows);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", prev);
+            AppDb.ResetAvailabilityCache();
+        }
+    }
+
+    [Fact]
+    public void AdminCo2Total_IsTheSumOfRidersCo2()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var db = new Database(cs);
+        var users = new UserRepository(db);
+        var rides = new RideRepository(db);
+        rides.EnsureSeedData(Faculties.All);
+        string driver = RegisterVerified(users, cs, "Co2 Sum Driver");
+        string pax = RegisterVerified(users, cs, "Co2 Sum Pax");
+        int ride = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(1), 3, 5000m);
+        Assert.True(rides.ApproveRequest(rides.InsertRequest(ride, pax, "Pogung")));
+        Assert.True(rides.UpdateRideStatus(ride, driver, "ongoing"));
+        Assert.True(rides.UpdateRideStatus(ride, driver, "completed"));
+
+        using var conn = new Npgsql.NpgsqlConnection(cs);
+        conn.Open();
+        using var cmd = new Npgsql.NpgsqlCommand(
+            "SELECT u.ktm_number FROM users u WHERE u.role <> 'admin';", conn);
+        var nims = new List<string>();
+        using (var r = cmd.ExecuteReader())
+        {
+            while (r.Read()) nims.Add(r.GetString(0));
+        }
+
+        double riders = Math.Round(nims.Sum(n => rides.GetApprovedPassengerCo2Saved(n)), 2);
+        Assert.Equal(riders, rides.GetAdminAnalytics().TotalCo2SavedKg);
+    }
 }

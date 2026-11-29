@@ -93,7 +93,7 @@ public partial class RegisterWindow : Window
         AppSession.Faculty = faculty;
         AppSession.VerificationStatus = "Pending";
 
-        await MessageBox.Show(this, "Account created. Your KTM is being verified. You can log in now.");
+        await MessageBox.Show(this, "Account created. You can log in now. You can request rides once an admin has verified your KTM.");
         Navigator.Go<LoginWindow>(this);
     }
 

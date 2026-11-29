@@ -10,6 +10,28 @@ public sealed class UserRepository
     private readonly Database db;
     public UserRepository(Database db) => this.db = db;
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> SuspendedReady = new();
+
+    /// <summary>
+    /// Adds the 'suspended' account status if the database predates it (same idea as the other
+    /// self-migrating tables). Additive and safe to run more than once.
+    /// </summary>
+    public const string SuspendedStatusSql =
+        "ALTER TYPE verification_status_type ADD VALUE IF NOT EXISTS 'suspended';";
+
+    private void EnsureSuspendedStatus()
+    {
+        if (SuspendedReady.ContainsKey(db.ConnectionString))
+        {
+            return;
+        }
+
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(SuspendedStatusSql, conn);
+        cmd.ExecuteNonQuery();
+        SuspendedReady[db.ConnectionString] = true;
+    }
+
     public static readonly (string Nim, string FullName, string Email, string Phone, string DefaultPassword, string Department)[] DeclaredAdmins =
     [
         ("ADMIN/01", "BarengIn Campus Admin", "admin@ugm.ac.id", "081100000001", "admin123", "DTETI"),
@@ -397,6 +419,10 @@ public sealed class UserRepository
         {
             user.SetVerificationStatus(VerificationStatus.Rejected);
         }
+        else if (verificationStatus.Equals("suspended", StringComparison.OrdinalIgnoreCase))
+        {
+            user.Suspend("Suspended by a BarengIn admin");
+        }
 
         if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(phone))
         {
@@ -452,6 +478,7 @@ public sealed class UserRepository
                 "verified" => "Verified",
                 "pending" => "Pending",
                 "rejected" => "Rejected",
+                "suspended" => "Suspended",
                 _ => "Pending",
             };
             string ktmFile = r.GetString(6);
@@ -471,17 +498,25 @@ public sealed class UserRepository
         string dbUserStatus = newStatus.Trim().ToLowerInvariant() switch
         {
             "verified" or "approved" => "verified",
-            "rejected" or "suspended" => "rejected",
+            "rejected" => "rejected",
+            "suspended" => "suspended",
             "pending" => "pending",
             _ => "unverified",
         };
 
-        string dbKtmStatus = dbUserStatus switch
+        string? dbKtmStatus = dbUserStatus switch
         {
             "verified" => "approved",
             "rejected" => "rejected",
+            // Suspension is about behaviour, not the KTM: leave the KTM review as it was.
+            "suspended" => null,
             _ => "pending",
         };
+
+        if (dbUserStatus == "suspended")
+        {
+            EnsureSuspendedStatus();
+        }
 
         using var conn = db.Open();
         using var tx = conn.BeginTransaction();
@@ -506,6 +541,7 @@ public sealed class UserRepository
             return false;
         }
 
+        if (dbKtmStatus is not null)
         using (var ktmCmd = new NpgsqlCommand(@"
             UPDATE ktm_verification
             SET status = @kstatus::ktm_status_type,

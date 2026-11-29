@@ -792,20 +792,6 @@ public sealed class RideRepository
             }
         }
 
-        double loggedCo2 = 0.0;
-        using (var co2Cmd = new NpgsqlCommand("SELECT COALESCE(SUM(co2_saved_kg), 0) FROM co2_log;", conn))
-        {
-            object? val = co2Cmd.ExecuteScalar();
-            if (val is decimal dec)
-            {
-                loggedCo2 = (double)dec;
-            }
-            else if (val is double dbl)
-            {
-                loggedCo2 = dbl;
-            }
-        }
-
         // Only approved passengers on rides that have already departed count as CO2 saved.
         int departedApprovedRequests = 0;
         using (var depCmd = new NpgsqlCommand(@"
@@ -823,7 +809,8 @@ public sealed class RideRepository
             }
         }
 
-        double totalCo2 = Math.Round(Math.Max(loggedCo2, departedApprovedRequests * 1.2), 2, MidpointRounding.AwayFromZero);
+        // Same rule as each rider's own total, so the admin figure is exactly the sum of the riders' CO2.
+        double totalCo2 = Math.Round(departedApprovedRequests * 1.2, 2, MidpointRounding.AwayFromZero);
 
         var leaderboard = new List<(string Name, string Nim, string Faculty, string Role, int SharedRides, double Co2SavedKg)>();
         using (var lbCmd = new NpgsqlCommand(@"
