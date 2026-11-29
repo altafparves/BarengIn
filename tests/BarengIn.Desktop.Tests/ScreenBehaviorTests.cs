@@ -277,21 +277,21 @@ public class ScreenBehaviorTests
 
             var refreshedTrip = Assert.Single(driverWindow.Find<ListBox>("lvTrips").ItemsSource!.Cast<TripRow>(), t => t.DbRideId == rideId);
             Assert.Equal(0, refreshedTrip.Seats);
-            var afterApprove = driverWindow.Find<ListBox>("lvRequests").ItemsSource!.Cast<RequestItem>().ToList();
+            var afterApprove = AppSession.DriverRequests.ToList();
             Assert.Single(afterApprove, r => r.Status == "Approved");
             Assert.Single(afterApprove, r => r.Status == "Pending");
 
             // Clicking Refresh preserves DB state.
             driverWindow.Click("btnRefresh");
             driverWindow.Layout();
-            var afterRefresh = driverWindow.Find<ListBox>("lvRequests").ItemsSource!.Cast<RequestItem>().ToList();
+            var afterRefresh = AppSession.DriverRequests.ToList();
             Assert.Single(afterRefresh, r => r.Status == "Approved");
             Assert.Single(afterRefresh, r => r.Status == "Pending");
 
             // Reject remaining pending request -> DB updates status to rejected and keeps seats at 0.
             driverWindow.FindButton("Reject").Press();
             driverWindow.Layout();
-            var afterReject = driverWindow.Find<ListBox>("lvRequests").ItemsSource!.Cast<RequestItem>().ToList();
+            var afterReject = AppSession.DriverRequests.ToList();
             Assert.Single(afterReject, r => r.Status == "Approved");
             Assert.Single(afterReject, r => r.Status == "Rejected");
             Assert.Equal(0, Assert.Single(driverWindow.Find<ListBox>("lvTrips").ItemsSource!.Cast<TripRow>(), t => t.DbRideId == rideId).Seats);

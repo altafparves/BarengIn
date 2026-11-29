@@ -27,6 +27,12 @@ public partial class DriverWindow : Window
     // The Trips screen lists only scheduled and ongoing trips; Activity lists all of them.
     private readonly ObservableCollection<TripRow> currentTrips = new();
     private readonly ObservableCollection<TripRow> activityTrips = new();
+
+    // Requests tab lists only riders still waiting for an answer; answered ones live in Activity.
+    private readonly ObservableCollection<RequestItem> pendingRequests = new();
+    private readonly ObservableCollection<RequestItem> requestHistory = new();
+    private readonly ObservableCollection<RequestItem> tripRiders = new();
+    private TripRow? detailTrip;
     private readonly DispatcherTimer bookingPoll;
 
     public DriverWindow()
@@ -47,7 +53,9 @@ public partial class DriverWindow : Window
         trips = AppSession.DriverTrips;
         lvTrips.ItemsSource = currentTrips;
         lvActivity.ItemsSource = activityTrips;
-        lvRequests.ItemsSource = AppSession.DriverRequests;
+        lvRequests.ItemsSource = pendingRequests;
+        lvRequestHistory.ItemsSource = requestHistory;
+        lvTripRiders.ItemsSource = tripRiders;
 
         try
         {
@@ -549,7 +557,7 @@ public partial class DriverWindow : Window
             string riders = waiting == 1 ? "1 rider is" : $"{waiting} riders are";
             bool start = await MessageBox.Confirm(
                 this,
-                $"{riders} still waiting for your answer on this trip. Starting now will decline them. Approve them first under Ride requests, or start anyway?",
+                $"{riders} still waiting for your answer on this trip. Starting now will decline them. Approve them first on the Requests tab, or start anyway?",
                 confirmText: "Start anyway",
                 cancelText: "Go back");
             if (!start)
@@ -619,7 +627,17 @@ public partial class DriverWindow : Window
         int pending = requests.Count(r => r.IsPending);
         int approved = requests.Count(r => r.IsApproved);
         lblPendingCount.Text = $"{pending} pending";
-        lblNoRequests.IsVisible = requests.Count == 0;
+        MirrorRequests(pendingRequests, requests.Where(r => r.IsPending).ToList());
+        MirrorRequests(requestHistory, requests.Where(r => !r.IsPending).ToList());
+        lblNoRequests.IsVisible = pending == 0;
+        lblRequestHistory.IsVisible = requestHistory.Count > 0;
+        lvRequestHistory.IsVisible = requestHistory.Count > 0;
+        UpdateRequestsBadge();
+        if (detailTrip is not null)
+        {
+            ShowTripDetail(detailTrip);
+        }
+
         SyncTripViews();
         int current = currentTrips.Count;
         lblNoTrips.IsVisible = current == 0;
@@ -627,6 +645,90 @@ public partial class DriverWindow : Window
         lblSeatSummary.Text = current == 0
             ? ""
             : $"{current} current trip{(current == 1 ? "" : "s")} · {approved} rider{(approved == 1 ? "" : "s")} approved";
+    }
+
+    /// <summary>Red badge on the Requests tab: riders waiting on a trip plus riders who need a ride now.</summary>
+    private void UpdateRequestsBadge()
+    {
+        int count = AppSession.DriverRequests.Count(r => r.IsPending) + openBookings.Count;
+        bdrBookingsBadge.IsVisible = count > 0;
+        bdrBookingsBadgeText.Text = count > 9 ? "9+" : count.ToString();
+    }
+
+    private static void MirrorRequests(ObservableCollection<RequestItem> target, List<RequestItem> wanted)
+    {
+        if (target.SequenceEqual(wanted))
+        {
+            return;
+        }
+
+        target.Clear();
+        foreach (var r in wanted)
+        {
+            target.Add(r);
+        }
+    }
+
+    /// <summary>Opens the detail page of a trip: status, riders on it, chat and report.</summary>
+    public void OpenTripDetail(TripRow trip)
+    {
+        ShowTripDetail(trip);
+        tabDriver.SelectedItem = tabTripDetail;
+    }
+
+    private void ShowTripDetail(TripRow trip)
+    {
+        detailTrip = trip;
+        pnlTripDetail.DataContext = trip;
+        var riders = AppSession.DriverRequests
+            .Where(r => r.IsApproved && (trip.DbRideId == 0 ? r.DbRideId == 0 : r.DbRideId == trip.DbRideId))
+            .ToList();
+        MirrorRequests(tripRiders, riders);
+        bdrNoTripRiders.IsVisible = riders.Count == 0;
+        lvTripRiders.IsVisible = riders.Count > 0;
+    }
+
+    /// <summary>The trip whose detail page is open, if any.</summary>
+    public TripRow? DetailTrip => detailTrip;
+
+    private void lvTrips_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (lvTrips.SelectedItem is TripRow trip)
+        {
+            lvTrips.SelectedItem = null;
+            OpenTripDetail(trip);
+        }
+    }
+
+    private void lvActivity_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (lvActivity.SelectedItem is TripRow trip)
+        {
+            lvActivity.SelectedItem = null;
+            OpenTripDetail(trip);
+        }
+    }
+
+    private void btnTripDetailBack_Click(object? sender, RoutedEventArgs e)
+    {
+        detailTrip = null;
+        tabDriver.SelectedItem = tabTrips;
+    }
+
+    private void btnTripDetailChat_Click(object? sender, RoutedEventArgs e)
+    {
+        if (detailTrip is not null)
+        {
+            OpenTripChat(detailTrip);
+        }
+    }
+
+    private void btnReportRider_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is RequestItem rider)
+        {
+            new ReportWindow(rider.PassengerNim, rider.Passenger, detailTrip?.DbRideId).Show();
+        }
     }
 
     /// <summary>Mirrors the session's trips into the Trips list (current only) and the Activity list (all).</summary>
@@ -720,8 +822,7 @@ public partial class DriverWindow : Window
 
         lvBookings.ItemsSource = openBookings;
         lblNoBookings.IsVisible = openBookings.Count == 0;
-        bdrBookingsBadge.IsVisible = openBookings.Count > 0;
-        bdrBookingsBadgeText.Text = openBookings.Count > 9 ? "9+" : openBookings.Count.ToString();
+        UpdateRequestsBadge();
 
         int near = openBookings.Count(b => b.DistanceKm >= 0 && b.DistanceKm <= DemandLogic.NearbyRadiusKm);
         lblDemand.Text = openBookings.Count switch

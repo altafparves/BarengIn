@@ -150,7 +150,7 @@ public class DemandTests
 
         Assert.Equal(3, driver.OpenBookings.Count);
         Assert.True(driver.Find<Border>("bdrBookingsBadge").IsVisible);
-        Assert.Equal("3", driver.Find<TextBlock>("bdrBookingsBadgeText").Text);
+        Assert.Equal("6", driver.Find<TextBlock>("bdrBookingsBadgeText").Text); // 3 riders asking to join + 3 bookings
         Assert.StartsWith("3 riders are looking for a ride", driver.Find<TextBlock>("lblDemand").Text);
 
         driver.Find<TextBox>("tbDriverArea").Text = "Pogung Lor";
