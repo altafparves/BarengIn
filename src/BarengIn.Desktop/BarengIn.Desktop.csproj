@@ -27,5 +27,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </None>
+    <EmbeddedResource Include="Assets\default_ektm_ugm.jpg" />
   </ItemGroup>
 </Project>
