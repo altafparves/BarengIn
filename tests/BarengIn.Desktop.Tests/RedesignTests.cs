@@ -61,7 +61,7 @@ public class RedesignTests
         var pending = queue.ItemsSource!.Cast<AdminUserItem>().ToList();
         Assert.NotEmpty(pending);
         Assert.All(pending, u => Assert.True(u.IsPending));
-        var first = Assert.IsType<AdminUserItem>(queue.SelectedItem);
+        var first = Assert.IsType<AdminUserItem>(admin.ReviewItem);
         Assert.Same(pending[0], first);
         Assert.Equal(first.FullName, admin.Find<TextBlock>("lblReviewName").Text);
 
@@ -73,7 +73,7 @@ public class RedesignTests
         Assert.DoesNotContain(first, after);
         if (after.Count > 0)
         {
-            Assert.Same(after[0], queue.SelectedItem);
+            Assert.Same(after[0], admin.ReviewItem);
         }
     }
 

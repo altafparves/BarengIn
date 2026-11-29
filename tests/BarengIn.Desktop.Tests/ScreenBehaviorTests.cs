@@ -547,7 +547,7 @@ public class ScreenBehaviorTests
         Assert.Equal($"{initialPendingCount} pending", adminWindow.Find<TextBlock>("lblPendingKtms").Text);
 
         // Verify first pending user (Nadia)
-        adminWindow.FindButton("Verify KTM").Press();
+        adminWindow.Click("btnVerifySelected");
         adminWindow.Layout();
         Assert.Equal("Verified", nadiaItem.Status);
         Assert.Equal($"{initialPendingCount - 1} pending", adminWindow.Find<TextBlock>("lblPendingKtms").Text);
@@ -558,12 +558,12 @@ public class ScreenBehaviorTests
         Assert.True(verifiedNadia!.IsVerified());
 
         // Reject next pending user
-        adminWindow.FindButton("Reject").Press();
+        adminWindow.Click("btnRejectSelected");
         adminWindow.Layout();
         Assert.Equal($"{initialPendingCount - 2} pending", adminWindow.Find<TextBlock>("lblPendingKtms").Text);
 
         // Suspend a user
-        adminWindow.FindButton("Suspend").Press();
+        adminWindow.Click("btnSuspendSelected");
         adminWindow.Layout();
         Assert.Contains(users, u => u.Status == "Suspended");
 
