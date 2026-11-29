@@ -397,7 +397,8 @@ public sealed class MapView : Control
 
             string credit = google ? "Map data © Google" : anyTile ? "© OpenStreetMap contributors" : "Offline map · positions approximate";
             var ft = Text(credit, 10, LabelBrush);
-            var box = new Rect(w - ft.Width - 12, h - ft.Height - 6, ft.Width + 8, ft.Height + 2);
+            double creditBottom = Resizable ? h - GripHeight : h;
+            var box = new Rect(w - ft.Width - 12, creditBottom - ft.Height - 6, ft.Width + 8, ft.Height + 2);
             context.FillRectangle(new SolidColorBrush(Colors.White, 0.8), box);
             context.DrawText(ft, new Point(box.X + 4, box.Y + 1));
 
