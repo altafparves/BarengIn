@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using BarengIn.Desktop.Logic;
 using BarengIn.Desktop.Models;
 using BarengIn.Domain;
@@ -18,6 +19,7 @@ public partial class DriverWindow : Window
     private CancellationTokenSource? suggestCts;
     private bool suppressSuggestions;
     private (string Model, string Color, string Plate, int Seats)? savedVehicle;
+    private readonly DispatcherTimer requestPoll;
 
     public DriverWindow()
     {
@@ -57,6 +59,26 @@ public partial class DriverWindow : Window
         trips.CollectionChanged += (_, _) => UpdateSummary();
         AppSession.DriverRequests.CollectionChanged += OnRequestsChanged;
         UpdateSummary();
+
+        // Keep "Ride requests" live so a new rider shows up without pressing Refresh.
+        requestPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        requestPoll.Tick += (_, _) =>
+        {
+            if (!AppDb.IsAvailable)
+            {
+                return;
+            }
+
+            try
+            {
+                RefreshFromDatabase();
+            }
+            catch
+            {
+                // Keep the current list if a background refresh fails.
+            }
+        };
+        requestPoll.Start();
     }
 
     private void OnRequestsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -66,6 +88,7 @@ public partial class DriverWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        requestPoll.Stop();
         AppSession.DriverRequests.CollectionChanged -= OnRequestsChanged;
         CancelAndClear(ref routeCts);
         CancelAndClear(ref suggestCts);
@@ -348,7 +371,7 @@ public partial class DriverWindow : Window
         await UpdateRoutePreviewAsync(origin, faculty);
     }
 
-    private void ApproveCore(object? sender)
+    private async Task ApproveCoreAsync(object? sender)
     {
         if (((Button)sender!).DataContext is not RequestItem item)
         {
@@ -357,17 +380,23 @@ public partial class DriverWindow : Window
 
         if (AppDb.IsAvailable && item.DbRequestId > 0)
         {
+            bool approved;
             try
             {
-                if (AppDb.Rides.ApproveRequest(item.DbRequestId))
-                {
-                    RefreshFromDatabase();
-                }
+                approved = AppDb.Rides.ApproveRequest(item.DbRequestId);
             }
             catch
             {
-                // Ignore transient DB errors cleanly.
+                await MessageBox.Show(this, "Could not reach the database, so the rider was not approved. Try again.");
+                return;
             }
+
+            RefreshFromDatabase();
+            if (!approved)
+            {
+                await MessageBox.Show(this, "This rider couldn't be approved. The trip may be full or already on the way, or the request changed. The list has been refreshed.");
+            }
+
             return;
         }
 
@@ -424,9 +453,9 @@ public partial class DriverWindow : Window
         }
     }
 
-    private void btnApprove_Click(object? sender, RoutedEventArgs e)
+    private async void btnApprove_Click(object? sender, RoutedEventArgs e)
     {
-        ApproveCore(sender);
+        await ApproveCoreAsync(sender);
         UpdateSummary();
     }
 
@@ -438,10 +467,41 @@ public partial class DriverWindow : Window
 
     private async void btnStartTrip_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is TripRow trip)
+        if ((sender as Control)?.DataContext is not TripRow trip)
         {
-            await AdvanceTripAsync(trip, "ongoing");
+            return;
         }
+
+        if (AppDb.IsAvailable && trip.DbRideId > 0)
+        {
+            // Pick up riders who requested since the last refresh, so none are declined unseen.
+            try
+            {
+                RefreshFromDatabase();
+                UpdateSummary();
+            }
+            catch
+            {
+                // Fall through with the list we have; AdvanceTripAsync reports DB errors.
+            }
+        }
+
+        int waiting = AppSession.DriverRequests.Count(r => r.IsPending && r.DbRideId == trip.DbRideId && trip.DbRideId > 0);
+        if (waiting > 0)
+        {
+            string riders = waiting == 1 ? "1 rider is" : $"{waiting} riders are";
+            bool start = await MessageBox.Confirm(
+                this,
+                $"{riders} still waiting for your answer on this trip. Starting now will decline them. Approve them first under Ride requests, or start anyway?",
+                confirmText: "Start anyway",
+                cancelText: "Go back");
+            if (!start)
+            {
+                return;
+            }
+        }
+
+        await AdvanceTripAsync(trip, "ongoing");
     }
 
     private async void btnCompleteTrip_Click(object? sender, RoutedEventArgs e)

@@ -592,6 +592,21 @@ public sealed class RideRepository
             return 0;
         }
 
+        // Riders can only join a trip that hasn't left yet, and never their own trip.
+        using (var rideCmd = new NpgsqlCommand(@"
+            SELECT 1 FROM ride
+            WHERE ride_id = @rideId
+              AND status = 'scheduled'::ride_status_type
+              AND driver_id <> @uid;", conn, tx))
+        {
+            rideCmd.Parameters.AddWithValue("rideId", rideId);
+            rideCmd.Parameters.AddWithValue("uid", userId);
+            if (rideCmd.ExecuteScalar() is null)
+            {
+                return 0;
+            }
+        }
+
         (double pickupLat, double pickupLng) = Services.RouteApiService.TryGetKnownAreaCoordinates(pickupAddress, out var pickupCoords)
             ? pickupCoords
             : (-7.7523, 110.3812);
