@@ -23,7 +23,7 @@ Built on .NET 9, Avalonia UI, Neon Cloud PostgreSQL, and OpenStreetMap (Nominati
 | **Windows x64 self-contained `.exe`** | [`BarengIn-MVP-win-x64.zip`](https://github.com/altafparves/BarengIn/releases/tag/v0.1.0-mvp) (`dist/BarengIn-MVP-win-x64.zip`) |
 | **Cloud PostgreSQL database** | Neon Serverless PostgreSQL (`BarengIn` / `spring-flower-98622269`, `production` branch) |
 | **Database schema & demo seed** | [`docs/database/schema.sql`](docs/database/schema.sql) · [`docs/database/seed-demo.sql`](docs/database/seed-demo.sql) |
-| **Three-minute demo video** | *Link to be added upon final video upload* |
+| **Three-minute demo video** | [BarengIn Demo Video (YouTube)](https://www.youtube.com/watch?v=DkhW5XwRA04) |
 | **Project presentation (PPT)** | *Link to be added upon final presentation upload* |
 | **Architecture & database diagrams** | [15-Table ERD](docs/diagrams/BarengIn%20ERD.png) · [Class Diagram](#oop-class-design) |
 | **Black Box test report (32 cases)** | [`docs/module-10/BLACK_BOX_TESTING.md`](docs/module-10/BLACK_BOX_TESTING.md) |
