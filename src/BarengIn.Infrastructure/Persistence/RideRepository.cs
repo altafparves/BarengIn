@@ -8,6 +8,138 @@ public sealed class RideRepository
 
     public RideRepository(Database db) => this.db = db;
 
+    /// <summary>"07:30" for today; "Sun 07:30" for any other day, so a trip for tomorrow morning is not mistaken for today.</summary>
+    public static string FormatDeparture(DateTime departure, DateTime? today = null) =>
+        departure.Date == (today ?? DateTime.Today)
+            ? departure.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : departure.ToString("ddd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string PlaceholderPlate(int userId) => $"AB-{userId}-XY";
+
+    /// <summary>The driver's own (non-placeholder) vehicle, newest first.</summary>
+    private static string SelectDriverVehicleSql(string columns) => $@"
+        SELECT {columns}
+        FROM vehicle
+        WHERE driver_id = @uid
+          AND plate_number NOT LIKE 'AB-%-XY'
+        ORDER BY vehicle_id DESC
+        LIMIT 1;";
+
+    /// <summary>"ab1234xy" or "ab  1234 xy" become "AB 1234 XY". Returns null if it does not look like a plate.</summary>
+    public static string? NormalizePlate(string? raw)
+    {
+        string compact = System.Text.RegularExpressions.Regex.Replace((raw ?? "").ToUpperInvariant(), @"[^A-Z0-9]", "");
+        var m = System.Text.RegularExpressions.Regex.Match(compact, @"^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$");
+        if (!m.Success)
+        {
+            return null;
+        }
+
+        return string.Join(" ", new[] { m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value }.Where(p => p.Length > 0));
+    }
+
+    /// <summary>The vehicle a driver saved, or null when they have not added one yet.</summary>
+    public (string Model, string Color, string Plate, int Seats)? GetDriverVehicle(string driverNim)
+    {
+        using var conn = db.Open();
+        using var idCmd = new NpgsqlCommand("SELECT user_id FROM users WHERE ktm_number = @nim LIMIT 1;", conn);
+        idCmd.Parameters.AddWithValue("nim", driverNim.Trim());
+        if (idCmd.ExecuteScalar() is not int userId)
+        {
+            return null;
+        }
+
+        using var cmd = new NpgsqlCommand(SelectDriverVehicleSql("COALESCE(model, ''), COALESCE(color, ''), plate_number, seat_capacity"), conn);
+        cmd.Parameters.AddWithValue("uid", userId);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt16(3)) : null;
+    }
+
+    /// <summary>
+    /// Saves the driver's vehicle: updates their existing one or adds it. Returns "ok", "plate_taken"
+    /// (another driver already registered that plate), "invalid" or "not_found".
+    /// </summary>
+    public string SaveDriverVehicle(string driverNim, string model, string color, string plate, int seats)
+    {
+        string? normalizedPlate = NormalizePlate(plate);
+        model = (model ?? "").Trim();
+        color = (color ?? "").Trim();
+        if (normalizedPlate is null || model.Length == 0 || model.Length > 50 || color.Length > 30 || seats is < 1 or > 6)
+        {
+            return "invalid";
+        }
+
+        using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
+        using var idCmd = new NpgsqlCommand("SELECT user_id FROM users WHERE ktm_number = @nim LIMIT 1;", conn, tx);
+        idCmd.Parameters.AddWithValue("nim", driverNim.Trim());
+        if (idCmd.ExecuteScalar() is not int userId)
+        {
+            return "not_found";
+        }
+
+        using (var drvCmd = new NpgsqlCommand(@"
+            INSERT INTO driver (user_id, license_number)
+            VALUES (@uid, @lic)
+            ON CONFLICT (user_id) DO NOTHING;", conn, tx))
+        {
+            drvCmd.Parameters.AddWithValue("uid", userId);
+            drvCmd.Parameters.AddWithValue("lic", $"AB-{userId}-UGM");
+            drvCmd.ExecuteNonQuery();
+        }
+
+        using (var takenCmd = new NpgsqlCommand(
+            "SELECT 1 FROM vehicle WHERE plate_number = @plate AND driver_id <> @uid LIMIT 1;", conn, tx))
+        {
+            takenCmd.Parameters.AddWithValue("plate", normalizedPlate);
+            takenCmd.Parameters.AddWithValue("uid", userId);
+            if (takenCmd.ExecuteScalar() is not null)
+            {
+                return "plate_taken";
+            }
+        }
+
+        int? existingId;
+        using (var ownCmd = new NpgsqlCommand(SelectDriverVehicleSql("vehicle_id"), conn, tx))
+        {
+            ownCmd.Parameters.AddWithValue("uid", userId);
+            existingId = ownCmd.ExecuteScalar() as int?;
+        }
+
+        using (var saveCmd = existingId is int id
+            ? new NpgsqlCommand(@"
+                UPDATE vehicle SET plate_number = @plate, model = @model, color = @color, seat_capacity = @seats
+                WHERE vehicle_id = @id;", conn, tx)
+            : new NpgsqlCommand(@"
+                INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
+                VALUES (@uid, @plate, @model, @color, @seats);", conn, tx))
+        {
+            if (existingId is int vid)
+            {
+                saveCmd.Parameters.AddWithValue("id", vid);
+            }
+
+            saveCmd.Parameters.AddWithValue("uid", userId);
+            saveCmd.Parameters.AddWithValue("plate", normalizedPlate);
+            saveCmd.Parameters.AddWithValue("model", model);
+            saveCmd.Parameters.AddWithValue("color", color);
+            saveCmd.Parameters.AddWithValue("seats", (short)seats);
+            saveCmd.ExecuteNonQuery();
+        }
+
+        // Trips that have not left yet switch to the new vehicle, so riders see the right car.
+        using (var rideCmd = new NpgsqlCommand(@"
+            UPDATE ride SET vehicle_id = (" + SelectDriverVehicleSql("vehicle_id").Trim().TrimEnd(';') + @")
+            WHERE driver_id = @uid AND status = 'scheduled'::ride_status_type;", conn, tx))
+        {
+            rideCmd.Parameters.AddWithValue("uid", userId);
+            rideCmd.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return "ok";
+    }
+
     public static string MapRequestStatus(string? status)
     {
         string normalized = status?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -63,15 +195,23 @@ public sealed class RideRepository
             drvCmd.ExecuteNonQuery();
         }
 
+        // Use the vehicle the driver saved on the My vehicle tab; fall back to a placeholder only if none exists.
         int vehicleId;
-        using (var vehCmd = new NpgsqlCommand(@"
-            INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
-            VALUES (@uid, @plate, 'Mazda 6', 'Red', 4)
-            ON CONFLICT (plate_number) DO UPDATE SET model = EXCLUDED.model
-            RETURNING vehicle_id;", conn, tx))
+        using (var ownCmd = new NpgsqlCommand(SelectDriverVehicleSql("vehicle_id"), conn, tx))
         {
+            ownCmd.Parameters.AddWithValue("uid", userId);
+            vehicleId = ownCmd.ExecuteScalar() is int own ? own : 0;
+        }
+
+        if (vehicleId == 0)
+        {
+            using var vehCmd = new NpgsqlCommand(@"
+                INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
+                VALUES (@uid, @plate, 'Mazda 6', 'Red', 4)
+                ON CONFLICT (plate_number) DO UPDATE SET model = EXCLUDED.model
+                RETURNING vehicle_id;", conn, tx);
             vehCmd.Parameters.AddWithValue("uid", userId);
-            vehCmd.Parameters.AddWithValue("plate", $"AB-{userId}-XY");
+            vehCmd.Parameters.AddWithValue("plate", PlaceholderPlate(userId));
             vehicleId = (int)vehCmd.ExecuteScalar()!;
         }
 
@@ -142,7 +282,7 @@ public sealed class RideRepository
             string driverNim = reader.GetString(7);
             string driverHobbies = reader.GetString(8);
             string driverBio = reader.GetString(9);
-            list.Add((rideId, driverName, origin, fac, dep.ToString("HH:mm"), seats, cost, driverNim, driverHobbies, driverBio));
+            list.Add((rideId, driverName, origin, fac, FormatDeparture(dep), seats, cost, driverNim, driverHobbies, driverBio));
         }
 
         if (!string.IsNullOrWhiteSpace(pickupQuery))
@@ -188,9 +328,10 @@ public sealed class RideRepository
             JOIN ride r  ON r.ride_id = rr.ride_id
             WHERE u.ktm_number = @nim
               AND rr.status = 'accepted'::request_status_type
-              AND r.departure_time <= @now;", conn);
+              AND r.status <> 'cancelled'::ride_status_type
+              AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now);", conn);
         cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
-        // CO2 only counts once the shared ride has actually departed (ride times are stored in local time).
+        // CO2 counts once the driver completes the trip, or once the departure time has passed (local time).
         cmd.Parameters.AddWithValue("now", DateTime.SpecifyKind(now ?? DateTime.Now, DateTimeKind.Unspecified));
 
         long approvedCount = cmd.ExecuteScalar() is long c ? c : 0L;
@@ -219,10 +360,175 @@ public sealed class RideRepository
             DateTime dep = reader.GetDateTime(3);
             int seats = reader.GetInt16(4);
             decimal cost = reader.GetDecimal(5);
-            list.Add((rideId, origin, fac, dep.ToString("HH:mm"), seats, cost));
+            list.Add((rideId, origin, fac, FormatDeparture(dep), seats, cost));
         }
 
         return list;
+    }
+
+    /// <summary>Driver's active trips (scheduled or on the way) plus trips completed today, with their lifecycle status.</summary>
+    public List<(int RideId, string Origin, string Faculty, string Departs, int Seats, decimal Cost, string Status)> GetDriverActiveRides(string driverNim)
+    {
+        var list = new List<(int, string, string, string, int, decimal, string)>();
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            SELECT r.ride_id, r.origin_address, f.name, r.departure_time, r.available_seats, r.cost_per_seat, r.status::text
+            FROM ride r
+            JOIN users u ON u.user_id = r.driver_id
+            JOIN faculty f ON f.faculty_id = r.destination_faculty_id
+            WHERE u.ktm_number = @nim
+              AND (r.status IN ('scheduled', 'ongoing')
+                   OR (r.status = 'completed' AND r.departure_time >= @since))
+            ORDER BY r.departure_time;", conn);
+        cmd.Parameters.AddWithValue("nim", driverNim);
+        cmd.Parameters.AddWithValue("since", DateTime.SpecifyKind(DateTime.Today, DateTimeKind.Unspecified));
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add((
+                reader.GetInt32(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                FormatDeparture(reader.GetDateTime(3)),
+                reader.GetInt16(4),
+                reader.GetDecimal(5),
+                reader.GetString(6)));
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// Moves a driver's ride through its lifecycle: scheduled -> ongoing -> completed (or scheduled -> cancelled).
+    /// Only the ride's own driver can change it, and only from the expected previous status.
+    /// </summary>
+    public bool UpdateRideStatus(int rideId, string driverNim, string newStatus)
+    {
+        string? from = newStatus switch
+        {
+            "ongoing" => "scheduled",
+            "completed" => "ongoing",
+            "cancelled" => "scheduled",
+            _ => null,
+        };
+        if (from is null)
+        {
+            return false;
+        }
+
+        using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
+        using var cmd = new NpgsqlCommand(@"
+            UPDATE ride r
+            SET status = @to::ride_status_type
+            FROM users u
+            WHERE r.ride_id = @id
+              AND r.driver_id = u.user_id
+              AND u.ktm_number = @nim
+              AND r.status = @from::ride_status_type;", conn, tx);
+        cmd.Parameters.AddWithValue("id", rideId);
+        cmd.Parameters.AddWithValue("nim", driverNim);
+        cmd.Parameters.AddWithValue("to", newStatus);
+        cmd.Parameters.AddWithValue("from", from);
+        if (cmd.ExecuteNonQuery() != 1)
+        {
+            return false;
+        }
+
+        // Once the trip leaves (or is cancelled), riders still waiting can no longer join:
+        // decline their requests so their "My trip" card stops saying "Waiting for driver".
+        using (var closeCmd = new NpgsqlCommand(@"
+            UPDATE ride_request
+            SET status = 'rejected'::request_status_type, responded_at = now()
+            WHERE ride_id = @id AND status = 'pending'::request_status_type;", conn, tx))
+        {
+            closeCmd.Parameters.AddWithValue("id", rideId);
+            closeCmd.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return true;
+    }
+
+    /// <summary>The passenger's recent requests with driver contact, vehicle and both statuses, newest first.</summary>
+    public List<PassengerTripRecord> GetPassengerTrips(string passengerNim, int limit = 10)
+    {
+        var list = new List<PassengerTripRecord>();
+        if (string.IsNullOrWhiteSpace(passengerNim))
+        {
+            return list;
+        }
+
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            SELECT rr.request_id, r.ride_id, d.full_name, d.phone_number,
+                   COALESCE(v.model, ''), COALESCE(v.color, ''), COALESCE(v.plate_number, ''),
+                   rr.pickup_address, f.name, r.departure_time, r.cost_per_seat,
+                   rr.status::text, r.status::text,
+                   (SELECT rt.score FROM rating rt
+                    WHERE rt.ride_id = r.ride_id AND rt.rater_id = p.user_id AND rt.rated_id = d.user_id
+                    LIMIT 1)
+            FROM ride_request rr
+            JOIN users p   ON p.user_id = rr.passenger_id
+            JOIN ride r    ON r.ride_id = rr.ride_id
+            JOIN users d   ON d.user_id = r.driver_id
+            JOIN faculty f ON f.faculty_id = r.destination_faculty_id
+            LEFT JOIN vehicle v ON v.vehicle_id = r.vehicle_id
+            WHERE p.ktm_number = @nim
+              AND rr.status <> 'cancelled'::request_status_type
+            ORDER BY rr.requested_at DESC, rr.request_id DESC
+            LIMIT @limit;", conn);
+        cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
+        cmd.Parameters.AddWithValue("limit", limit);
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(new PassengerTripRecord(
+                reader.GetInt32(0),
+                reader.GetInt32(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.GetString(5),
+                reader.GetString(6),
+                reader.GetString(7),
+                reader.GetString(8),
+                reader.GetDateTime(9),
+                reader.GetDecimal(10),
+                reader.GetString(11),
+                reader.GetString(12),
+                reader.IsDBNull(13) ? null : reader.GetInt16(13)));
+        }
+
+        return list;
+    }
+
+    /// <summary>Passenger rates the driver of a completed ride they were accepted on (1 to 5). One rating per ride.</summary>
+    public bool RateDriver(int rideId, string passengerNim, int score)
+    {
+        if (score is < 1 or > 5)
+        {
+            return false;
+        }
+
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            INSERT INTO rating (ride_id, rater_id, rated_id, score)
+            SELECT r.ride_id, p.user_id, r.driver_id, @score
+            FROM ride r
+            JOIN ride_request rr ON rr.ride_id = r.ride_id
+            JOIN users p ON p.user_id = rr.passenger_id
+            WHERE r.ride_id = @id
+              AND p.ktm_number = @nim
+              AND rr.status = 'accepted'::request_status_type
+              AND r.status = 'completed'::ride_status_type
+            ON CONFLICT (ride_id, rater_id, rated_id) DO NOTHING;", conn);
+        cmd.Parameters.AddWithValue("id", rideId);
+        cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
+        cmd.Parameters.AddWithValue("score", (short)score);
+        return cmd.ExecuteNonQuery() == 1;
     }
 
     public List<(int RequestId, int RideId, string PassengerName, string PickupAddress, string Faculty, string Status, string PassengerNim, string Hobbies, string Bio)> GetIncomingRequestsWithProfile(string driverNim)
@@ -347,9 +653,10 @@ public sealed class RideRepository
             int rideId;
             string currentStatus;
             short availableSeats;
+            string rideStatus;
 
             using (var lockCmd = new NpgsqlCommand(@"
-                SELECT rr.ride_id, rr.status::text, r.available_seats
+                SELECT rr.ride_id, rr.status::text, r.available_seats, r.status::text
                 FROM ride_request rr
                 JOIN ride r ON r.ride_id = rr.ride_id
                 WHERE rr.request_id = @id
@@ -365,9 +672,11 @@ public sealed class RideRepository
                 rideId = reader.GetInt32(0);
                 currentStatus = reader.GetString(1);
                 availableSeats = reader.GetInt16(2);
+                rideStatus = reader.GetString(3);
             }
 
-            if (currentStatus != "pending" || availableSeats <= 0)
+            // A rider can only be added before the trip starts.
+            if (currentStatus != "pending" || availableSeats <= 0 || rideStatus != "scheduled")
             {
                 return false;
             }
@@ -453,7 +762,8 @@ public sealed class RideRepository
             FROM ride_request rr
             JOIN ride r ON r.ride_id = rr.ride_id
             WHERE rr.status = 'accepted'::request_status_type
-              AND r.departure_time <= @now;", conn))
+              AND r.status <> 'cancelled'::ride_status_type
+              AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now);", conn))
         {
             depCmd.Parameters.AddWithValue("now", DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified));
             if (depCmd.ExecuteScalar() is long dc)
@@ -471,9 +781,11 @@ public sealed class RideRepository
                    COALESCE(f.name, 'Engineering (FT)'),
                    u.role::text,
                    (SELECT COUNT(*) FROM ride_request rr JOIN ride r ON r.ride_id = rr.ride_id
-                     WHERE r.driver_id = u.user_id AND rr.status = 'accepted'::request_status_type AND r.departure_time <= @now)
+                     WHERE r.driver_id = u.user_id AND rr.status = 'accepted'::request_status_type
+                       AND r.status <> 'cancelled'::ride_status_type AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now))
                    + (SELECT COUNT(*) FROM ride_request rr JOIN ride r ON r.ride_id = rr.ride_id
-                     WHERE rr.passenger_id = u.user_id AND rr.status = 'accepted'::request_status_type AND r.departure_time <= @now) AS shared_count
+                     WHERE rr.passenger_id = u.user_id AND rr.status = 'accepted'::request_status_type
+                       AND r.status <> 'cancelled'::ride_status_type AND (r.status = 'completed'::ride_status_type OR r.departure_time <= @now)) AS shared_count
             FROM users u
             LEFT JOIN faculty f ON f.faculty_id = u.faculty_id
             WHERE u.role IN ('driver'::user_role_type, 'passenger'::user_role_type)

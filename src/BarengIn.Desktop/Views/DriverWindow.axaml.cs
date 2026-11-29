@@ -5,6 +5,7 @@ using BarengIn.Desktop.Logic;
 using BarengIn.Desktop.Models;
 using BarengIn.Domain;
 using BarengIn.Domain.ValueObjects;
+using BarengIn.Infrastructure.Persistence;
 using BarengIn.Infrastructure.Services;
 
 namespace BarengIn.Desktop.Views;
@@ -16,6 +17,7 @@ public partial class DriverWindow : Window
     private CancellationTokenSource? routeCts;
     private CancellationTokenSource? suggestCts;
     private bool suppressSuggestions;
+    private (string Model, string Color, string Plate, int Seats)? savedVehicle;
 
     public DriverWindow()
     {
@@ -49,10 +51,22 @@ public partial class DriverWindow : Window
         {
             lblRouteInfo.Text = AppDb.StatusText;
         }
+
+        LoadVehicle();
+
+        trips.CollectionChanged += (_, _) => UpdateSummary();
+        AppSession.DriverRequests.CollectionChanged += OnRequestsChanged;
+        UpdateSummary();
+    }
+
+    private void OnRequestsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        UpdateSummary();
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        AppSession.DriverRequests.CollectionChanged -= OnRequestsChanged;
         CancelAndClear(ref routeCts);
         CancelAndClear(ref suggestCts);
         base.OnClosed(e);
@@ -206,7 +220,7 @@ public partial class DriverWindow : Window
             return;
         }
 
-        var dbTrips = AppDb.Rides.GetDriverRides(AppSession.Nim);
+        var dbTrips = AppDb.Rides.GetDriverActiveRides(AppSession.Nim);
         trips.Clear();
         foreach (var r in dbTrips)
         {
@@ -216,7 +230,8 @@ public partial class DriverWindow : Window
                 r.Departs,
                 r.Seats,
                 Display.Rupiah((int)r.Cost),
-                dbRideId: r.RideId));
+                dbRideId: r.RideId,
+                status: r.Status));
         }
 
         var dbRequests = AppDb.Rides.GetIncomingRequestsWithProfile(AppSession.Nim);
@@ -264,6 +279,12 @@ public partial class DriverWindow : Window
             return;
         }
 
+        if (savedVehicle is null)
+        {
+            ShowVehicleTab("Add your vehicle first so riders know which car to look for.", isError: true);
+            return;
+        }
+
         // Polymorphism check: User.CanPublishTrip() is overridden on Driver vs Passenger.
         if (AppSession.CurrentUser is not null && !AppSession.CurrentUser.CanPublishTrip())
         {
@@ -272,6 +293,14 @@ public partial class DriverWindow : Window
         }
 
         TimeSpan time = dtpTime.SelectedTime ?? TimeSpan.Zero;
+
+        // Posting 07:30 in the evening means tomorrow's 07:30, not a trip that already left today.
+        DateTime departure = DateTime.Today.Add(time);
+        if (departure < DateTime.Now)
+        {
+            departure = departure.AddDays(1);
+        }
+
         string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
         int seats = (int)(nudSeats.Value ?? 1);
         int cost = (int)(nudCost.Value ?? 0);
@@ -282,7 +311,7 @@ public partial class DriverWindow : Window
             origin,
             new GeoPoint(-7.75, 110.38),
             Guid.Empty,
-            DateTime.Today.Add(time),
+            departure,
             seats,
             cost);
 
@@ -292,7 +321,7 @@ public partial class DriverWindow : Window
             try
             {
                 AppDb.Rides.EnsureSeedData(Faculties.All);
-                AppDb.Rides.InsertRide(AppSession.Nim, origin, faculty, DateTime.Today.Add(time), seats, cost);
+                AppDb.Rides.InsertRide(AppSession.Nim, origin, faculty, departure, seats, cost);
                 RefreshFromDatabase();
                 refreshedFromDb = true;
             }
@@ -319,7 +348,7 @@ public partial class DriverWindow : Window
         await UpdateRoutePreviewAsync(origin, faculty);
     }
 
-    private void btnApprove_Click(object? sender, RoutedEventArgs e)
+    private void ApproveCore(object? sender)
     {
         if (((Button)sender!).DataContext is not RequestItem item)
         {
@@ -365,7 +394,7 @@ public partial class DriverWindow : Window
         }
     }
 
-    private void btnReject_Click(object? sender, RoutedEventArgs e)
+    private void RejectCore(object? sender)
     {
         if (((Button)sender!).DataContext is not RequestItem item)
         {
@@ -395,6 +424,92 @@ public partial class DriverWindow : Window
         }
     }
 
+    private void btnApprove_Click(object? sender, RoutedEventArgs e)
+    {
+        ApproveCore(sender);
+        UpdateSummary();
+    }
+
+    private void btnReject_Click(object? sender, RoutedEventArgs e)
+    {
+        RejectCore(sender);
+        UpdateSummary();
+    }
+
+    private async void btnStartTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is TripRow trip)
+        {
+            await AdvanceTripAsync(trip, "ongoing");
+        }
+    }
+
+    private async void btnCompleteTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is TripRow trip)
+        {
+            await AdvanceTripAsync(trip, "completed");
+        }
+    }
+
+    /// <summary>
+    /// Moves a posted trip along scheduled -> ongoing (driver on the way) -> completed.
+    /// Riders see the new status on their "My trip" card; CO2 is credited once the trip is completed.
+    /// </summary>
+    public async Task<bool> AdvanceTripAsync(TripRow trip, string newStatus)
+    {
+        if (AppDb.IsAvailable && trip.DbRideId > 0)
+        {
+            try
+            {
+                if (!AppDb.Rides.UpdateRideStatus(trip.DbRideId, AppSession.Nim, newStatus))
+                {
+                    await MessageBox.Show(this, "This trip changed somewhere else. The list has been refreshed.");
+                    RefreshFromDatabase();
+                    UpdateSummary();
+                    return false;
+                }
+
+                RefreshFromDatabase();
+                UpdateSummary();
+                return true;
+            }
+            catch
+            {
+                await MessageBox.Show(this, "Could not reach the database, so the trip status was not changed. Try again.");
+                return false;
+            }
+        }
+
+        bool allowed = (trip.Status, newStatus) switch
+        {
+            ("scheduled", "ongoing") => true,
+            ("ongoing", "completed") => true,
+            _ => false,
+        };
+        if (allowed)
+        {
+            trip.Status = newStatus;
+            UpdateSummary();
+        }
+
+        return allowed;
+    }
+
+    private void UpdateSummary()
+    {
+        var requests = AppSession.DriverRequests;
+        int pending = requests.Count(r => r.IsPending);
+        int approved = requests.Count(r => r.IsApproved);
+        lblPendingCount.Text = $"{pending} pending";
+        lblNoRequests.IsVisible = requests.Count == 0;
+        lblNoTrips.IsVisible = trips.Count == 0;
+        lvTrips.IsVisible = trips.Count > 0;
+        lblSeatSummary.Text = trips.Count == 0
+            ? ""
+            : $"{trips.Count} trip{(trips.Count == 1 ? "" : "s")} · {approved} rider{(approved == 1 ? "" : "s")} approved";
+    }
+
     private void btnProfile_Click(object? sender, RoutedEventArgs e)
     {
         Navigator.Go<ProfileWindow>(this);
@@ -403,5 +518,138 @@ public partial class DriverWindow : Window
     private void btnLogout_Click(object? sender, RoutedEventArgs e)
     {
         Navigator.Logout(this);
+    }
+
+    private void LoadVehicle()
+    {
+        savedVehicle = null;
+        if (AppDb.IsAvailable && !string.IsNullOrWhiteSpace(AppSession.Nim))
+        {
+            try
+            {
+                savedVehicle = AppDb.Rides.GetDriverVehicle(AppSession.Nim);
+            }
+            catch
+            {
+                savedVehicle = null;
+            }
+        }
+        else
+        {
+            savedVehicle = AppSession.OfflineVehicle;
+        }
+
+        if (savedVehicle is { } v)
+        {
+            tbPlate.Text = v.Plate;
+            tbVehicleModel.Text = v.Model;
+            tbVehicleColor.Text = v.Color;
+            nudCapacity.Value = v.Seats;
+        }
+
+        ApplySeatLimit();
+        UpdateVehiclePreview();
+    }
+
+    private void ApplySeatLimit()
+    {
+        int max = savedVehicle?.Seats ?? 6;
+        nudSeats.Maximum = max;
+        if ((nudSeats.Value ?? 1) > max)
+        {
+            nudSeats.Value = max;
+        }
+    }
+
+    private void VehicleField_Changed(object? sender, TextChangedEventArgs e)
+    {
+        UpdateVehiclePreview();
+    }
+
+    private void UpdateVehiclePreview()
+    {
+        if (lblVehiclePreview is null)
+        {
+            return;
+        }
+
+        string plate = RideRepository.NormalizePlate(tbPlate.Text) ?? (tbPlate.Text ?? "").Trim().ToUpperInvariant();
+        string car = string.Join(" ", new[] { (tbVehicleColor.Text ?? "").Trim(), (tbVehicleModel.Text ?? "").Trim() }
+            .Where(s => s.Length > 0));
+        lblVehiclePreview.Text = car == "" && plate == ""
+            ? "Fill in your car and plate number."
+            : string.Join(" · ", new[] { car, plate }.Where(s => s.Length > 0));
+    }
+
+    private void ShowVehicleTab(string message, bool isError)
+    {
+        tabDriver.SelectedItem = tabVehicle;
+        ShowVehicleStatus(message, isError);
+    }
+
+    private void ShowVehicleStatus(string message, bool isError)
+    {
+        lblVehicleStatus.Text = message;
+        lblVehicleStatus.Foreground = new Avalonia.Media.SolidColorBrush(
+            Avalonia.Media.Color.Parse(isError ? "#B3261E" : "#14573B"));
+        lblVehicleStatus.IsVisible = true;
+    }
+
+    private void btnSaveVehicle_Click(object? sender, RoutedEventArgs e)
+    {
+        string model = (tbVehicleModel.Text ?? "").Trim();
+        string color = (tbVehicleColor.Text ?? "").Trim();
+        string? plate = RideRepository.NormalizePlate(tbPlate.Text);
+        int seats = (int)(nudCapacity.Value ?? 4);
+
+        if (plate is null)
+        {
+            ShowVehicleStatus("That plate number doesn't look right. Use the format AB 1234 XY.", isError: true);
+            return;
+        }
+
+        if (model == "")
+        {
+            ShowVehicleStatus("Please enter your car's make and model.", isError: true);
+            return;
+        }
+
+        if (AppDb.IsAvailable)
+        {
+            string result;
+            try
+            {
+                result = AppDb.Rides.SaveDriverVehicle(AppSession.Nim, model, color, plate, seats);
+            }
+            catch
+            {
+                result = "offline";
+            }
+
+            switch (result)
+            {
+                case "ok":
+                    break;
+                case "plate_taken":
+                    ShowVehicleStatus($"{plate} is already registered by another driver.", isError: true);
+                    return;
+                case "offline":
+                    ShowVehicleStatus("Could not reach the database, so the vehicle was not saved. Try again.", isError: true);
+                    return;
+                default:
+                    ShowVehicleStatus("Please check the vehicle details and try again.", isError: true);
+                    return;
+            }
+        }
+        else
+        {
+            AppSession.OfflineVehicle = (model, color, plate, seats);
+        }
+
+        savedVehicle = (model, color, plate, seats);
+        tbPlate.Text = plate;
+        ApplySeatLimit();
+        UpdateVehiclePreview();
+        ShowVehicleStatus($"Saved. Your trips now show {plate}.", isError: false);
     }
 }

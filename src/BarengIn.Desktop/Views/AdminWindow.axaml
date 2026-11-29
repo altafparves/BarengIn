@@ -3,191 +3,369 @@
         xmlns:m="using:BarengIn.Desktop.Models"
         x:Class="BarengIn.Desktop.Views.AdminWindow"
         Title="BarengIn - Campus Admin &amp; Sustainability Dashboard"
-        Width="1060" Height="700"
+        Width="1180" Height="780"
         MinWidth="1000" MinHeight="640"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
         Background="#F4F8F6">
 
-    <Grid Margin="20" RowDefinitions="Auto,12,Auto,12,Auto,12,*,12,Auto">
-        <!-- Header Card -->
-        <Border Grid.Row="0" Classes="card" Padding="18,12">
-            <Grid ColumnDefinitions="*,Auto,10,Auto">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
+    <Grid RowDefinitions="Auto,*">
+        <!-- Header -->
+        <Border Grid.Row="0" Classes="appHeader">
+            <Grid ColumnDefinitions="Auto,12,*,Auto">
+                <Border Classes="logo">
+                    <TextBlock Text="B" FontWeight="Bold" FontSize="18" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock x:Name="lblWelcome" Classes="heading" VerticalAlignment="Center" />
-                        <Border Classes="pill" VerticalAlignment="Center">
+                        <TextBlock x:Name="lblWelcome" FontSize="17" FontWeight="Bold" Foreground="#14573B" VerticalAlignment="Center" />
+                        <Border Classes="pill" VerticalAlignment="Center" Padding="8,2">
                             <TextBlock x:Name="lblDepartmentBadge" Text="DTETI · Campus Sustainability Admin"
-                                       FontSize="11.5" FontWeight="SemiBold" Foreground="#14573B" />
+                                       FontSize="11" FontWeight="SemiBold" Foreground="#14573B" />
                         </Border>
                     </StackPanel>
                     <TextBlock Classes="muted" FontSize="12"
-                               Text="Verify student KTM cards, moderate accounts, and monitor campus-wide CO2 emissions avoided."
-                                   TextWrapping="Wrap" />
+                               Text="Verify student KTM cards, moderate accounts, and monitor campus-wide CO2 emissions avoided." />
                 </StackPanel>
-                <Button x:Name="btnRefresh" Grid.Column="1" Classes="secondary" Content="Refresh"
-                        Width="92" Height="36" VerticalAlignment="Center" Click="btnRefresh_Click" />
-                <Button x:Name="btnProfile" Grid.Column="3" Classes="secondary" Content="Profile"
-                        Width="92" Height="36" VerticalAlignment="Center" Click="btnProfile_Click" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="btnRefresh" Classes="secondary" Content="Refresh" Width="88" Height="34" Click="btnRefresh_Click" />
+                    <Button x:Name="btnProfile" Classes="secondary" Content="Profile" Width="84" Height="34" Click="btnProfile_Click" />
+                    <Button x:Name="btnLogout" Classes="secondary" Content="Logout" Width="84" Height="34" Click="btnLogout_Click" />
+                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 4 KPI Stat Cards -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,12,*,12,*,12,*">
-            <Border Grid.Column="0" Classes="kpi" Background="#E8F6EE" BorderBrush="#BFE3CE">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="CAMPUS CO2 SAVED" FontSize="10.5" FontWeight="Bold" Foreground="#1B6F4B" />
-                    <TextBlock x:Name="lblTotalCo2" FontSize="22" FontWeight="Bold" Foreground="#14573B" Text="0.0 kg" />
-                    <TextBlock x:Name="lblTreesEquivalent" Classes="muted" FontSize="11" Text="~0.0 trees/year equivalent" />
-                </StackPanel>
-            </Border>
-
-            <Border Grid.Column="2" Classes="kpi">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="SHARED CAMPUS RIDES" FontSize="10.5" FontWeight="Bold" Classes="muted" />
-                    <TextBlock x:Name="lblTotalRides" FontSize="22" FontWeight="Bold" Foreground="#1D352B" Text="0 trips" />
-                    <TextBlock Classes="muted" FontSize="11" Text="Single-occupancy trips avoided" />
-                </StackPanel>
-            </Border>
-
-            <Border Grid.Column="4" Classes="kpi">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="PENDING KTM QUEUE" FontSize="10.5" FontWeight="Bold" Foreground="#9A6100" />
-                    <TextBlock x:Name="lblPendingKtms" FontSize="22" FontWeight="Bold" Foreground="#7A4B00" Text="0 pending" />
-                    <TextBlock Classes="muted" FontSize="11" Text="Awaiting student ID review" />
-                </StackPanel>
-            </Border>
-
-            <Border Grid.Column="6" Classes="kpi">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="VERIFIED STUDENTS" FontSize="10.5" FontWeight="Bold" Classes="muted" />
-                    <TextBlock x:Name="lblVerifiedUsers" FontSize="22" FontWeight="Bold" Foreground="#14573B" Text="0 verified" />
-                    <TextBlock Classes="muted" FontSize="11" Text="Active trusted UGM accounts" />
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!-- Report Summary Banner -->
-        <Border Grid.Row="4" Background="#E9F6EF" BorderBrush="#C2E2D0" BorderThickness="1"
-                CornerRadius="8" Padding="14,8">
-            <Grid ColumnDefinitions="*,12,Auto">
-                <TextBlock x:Name="lblReportSummary" Grid.Column="0" Foreground="#14573B" FontWeight="Medium"
-                           FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Button x:Name="btnGenerateReport" Grid.Column="2" Classes="primary" Content="Generate Report"
-                        Width="140" Height="32" Click="btnGenerateReport_Click" />
+        <Grid Grid.Row="1" Margin="20,14,20,16" RowDefinitions="Auto,8,*">
+            <!-- KPI strip -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,12,*,12,*,12,*">
+                <Border Grid.Column="0" Classes="kpi" Padding="14,10">
+                    <StackPanel Spacing="1">
+                        <TextBlock Classes="caps" Text="CAMPUS CO2 SAVED" />
+                        <TextBlock x:Name="lblTotalCo2" FontSize="21" FontWeight="Bold" Foreground="#14573B" Text="0.0 kg" />
+                        <TextBlock x:Name="lblTreesEquivalent" Classes="muted" FontSize="11" Text="~0.0 trees/year equivalent" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="kpi" Padding="14,10">
+                    <StackPanel Spacing="1">
+                        <TextBlock Classes="caps" Text="SHARED CAMPUS RIDES" />
+                        <TextBlock x:Name="lblTotalRides" FontSize="21" FontWeight="Bold" Foreground="#1D352B" Text="0 trips" />
+                        <TextBlock Classes="muted" FontSize="11" Text="Single-occupancy trips avoided" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="4" Classes="kpi" Padding="14,10" Background="#FFF8E6" BorderBrush="#F0D58F">
+                    <StackPanel Spacing="1">
+                        <TextBlock Classes="caps" Foreground="#8A5A00" Text="PENDING KTM QUEUE" />
+                        <TextBlock x:Name="lblPendingKtms" FontSize="21" FontWeight="Bold" Foreground="#7A4B00" Text="0 pending" />
+                        <TextBlock Classes="muted" FontSize="11" Text="Review them in the KTM review tab" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="6" Classes="kpi" Padding="14,10">
+                    <StackPanel Spacing="1">
+                        <TextBlock Classes="caps" Text="VERIFIED STUDENTS" />
+                        <TextBlock x:Name="lblVerifiedUsers" FontSize="21" FontWeight="Bold" Foreground="#14573B" Text="0 verified" />
+                        <TextBlock Classes="muted" FontSize="11" Text="Active trusted UGM accounts" />
+                    </StackPanel>
+                </Border>
             </Grid>
-        </Border>
 
-        <!-- Split Workspace: Left = KTM & User Moderation, Right = CO2 Leaderboard -->
-        <Grid Grid.Row="6" ColumnDefinitions="1.35*,16,0.95*">
-            <!-- Left: KTM Verification & User Moderation -->
-            <Border Grid.Column="0" Classes="card" Padding="16,14">
-                <Grid RowDefinitions="Auto,8,*">
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                        <StackPanel>
-                            <TextBlock Classes="section" Text="KTM verification &amp; student moderation" Margin="0" />
-                            <TextBlock Classes="muted" FontSize="11.5"
-                                       Text="Approve or reject student IDs (Admin.VerifyKtm) or suspend accounts (Admin.SuspendUser)."
-                                   TextWrapping="Wrap" />
+            <TabControl x:Name="tabMain" Grid.Row="2" Classes="main" Padding="0,10,0,0">
+                <!-- KTM review -->
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="KTM review" VerticalAlignment="Center" />
+                            <Border Classes="status pending" Padding="7,0">
+                                <TextBlock x:Name="lblQueueBadge" Text="0" FontSize="11" />
+                            </Border>
                         </StackPanel>
-                    </Grid>
+                    </TabItem.Header>
 
-                    <Border Grid.Row="2" BorderBrush="#DFECE5" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
-                        <ListBox x:Name="lvUsers" Background="White">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="m:AdminUserItem">
-                                    <Border BorderBrush="#EEF4F1" BorderThickness="0,0,0,1" Padding="6,8">
-                                        <Grid ColumnDefinitions="36,10,*,10,Auto">
-                                            <Border Grid.Column="0" Width="36" Height="36" CornerRadius="18"
-                                                    Background="#E6F5EE" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Initials}" FontWeight="Bold" FontSize="13"
-                                                           Foreground="#14573B" HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="300,14,*">
+                        <!-- Pending queue -->
+                        <Border Grid.Column="0" Classes="card" Padding="12">
+                            <Grid RowDefinitions="Auto,8,*">
+                                <Grid ColumnDefinitions="*,Auto" Margin="4,0">
+                                    <TextBlock Classes="section" Text="Pending queue" Margin="0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="lblQueueCount" Grid.Column="1" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                                <ListBox x:Name="lvQueue" Grid.Row="2" Classes="cards" SelectionChanged="lvQueue_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:AdminUserItem">
+                                            <Border Classes="itemCard" Padding="10,9">
+                                                <Grid ColumnDefinitions="Auto,10,*">
+                                                    <Border Classes="avatar" Width="34" Height="34" CornerRadius="17">
+                                                        <TextBlock Text="{Binding Initials}" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Nim}" Classes="muted" FontSize="11.5" />
+                                                        <TextBlock Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis">
+                                                            <TextBlock.Text>
+                                                                <MultiBinding StringFormat="{}{0} · {1}">
+                                                                    <Binding Path="Role" />
+                                                                    <Binding Path="Faculty" />
+                                                                </MultiBinding>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Grid>
                                             </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="lblQueueEmpty" Grid.Row="2" IsVisible="False" Margin="6,12"
+                                           Classes="muted" TextWrapping="Wrap"
+                                           Text="All caught up. No KTM is waiting for review." />
+                            </Grid>
+                        </Border>
 
+                        <!-- Review panel -->
+                        <Border Grid.Column="2" Classes="card" Padding="0" ClipToBounds="True">
+                            <Panel>
+                                <Grid x:Name="grdReview" RowDefinitions="Auto,*,Auto">
+                                    <!-- Student header -->
+                                    <Border BorderBrush="#E6EFEA" BorderThickness="0,0,0,1" Padding="18,12">
+                                        <Grid ColumnDefinitions="Auto,12,*">
+                                            <Border Classes="avatar" Width="42" Height="42" CornerRadius="21">
+                                                <TextBlock x:Name="lblReviewInitials" FontSize="15" />
+                                            </Border>
                                             <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock Text="{Binding FullName}" FontWeight="Bold" Foreground="#1D352B" />
-                                                    <Border Classes="pill" Padding="8,1">
-                                                        <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold"
-                                                                   Foreground="#14573B" />
+                                                    <TextBlock x:Name="lblReviewName" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                                                    <Border x:Name="bdrReviewStatus" Classes="status pending">
+                                                        <TextBlock x:Name="lblReviewStatus" />
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding RoleFacultySummary}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding KtmSummary}" Foreground="#228B5E" FontSize="11" TextWrapping="Wrap" />
-                                            </StackPanel>
-
-                                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6"
-                                                        VerticalAlignment="Center">
-                                                <Button Classes="primary" Content="Verify KTM" Width="88" Height="30"
-                                                        FontSize="12" IsVisible="{Binding IsPending}"
-                                                        Click="btnVerifyKtm_Click" />
-                                                <Button Classes="secondary" Content="Reject" Width="68" Height="30"
-                                                        FontSize="12" IsVisible="{Binding IsPending}"
-                                                        Click="btnRejectKtm_Click" />
-                                                <Button Classes="danger" Content="Suspend" Width="76" Height="30"
-                                                        FontSize="12" IsVisible="{Binding CanSuspend}"
-                                                        Click="btnSuspendUser_Click" />
+                                                <TextBlock x:Name="lblReviewMeta" Classes="muted" FontSize="12.5" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Grid>
                                     </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
-                </Grid>
-            </Border>
 
-            <!-- Right: Campus CO2 Leaderboard -->
-            <Border Grid.Column="2" Classes="card" Padding="16,14">
-                <Grid RowDefinitions="Auto,8,*">
-                    <StackPanel Grid.Row="0">
-                        <TextBlock Classes="section" Text="Campus CO2 savings leaderboard" Margin="0" />
-                        <TextBlock Classes="muted" FontSize="11.5"
-                                   Text="Top UGM students reducing campus traffic &amp; emissions." />
-                    </StackPanel>
+                                    <!-- Preview + checklist -->
+                                    <Grid Grid.Row="1" ColumnDefinitions="*,250">
+                                        <Border Background="#E8EEEA" Padding="16">
+                                            <Grid RowDefinitions="*,Auto">
+                                                <Panel>
+                                                    <Image x:Name="imgKtm" Stretch="Uniform" Cursor="Hand"
+                                                           PointerPressed="imgKtm_PointerPressed"
+                                                           ToolTip.Tip="Click to open full size" />
+                                                    <!-- Shown when the photo is not on this computer -->
+                                                    <Viewbox x:Name="vbKtmFallback" Stretch="Uniform" MaxWidth="460" IsVisible="False">
+                                                        <Border Width="400" Height="252" CornerRadius="14" Background="#F7FBF8" ClipToBounds="True"
+                                                                BoxShadow="0 6 18 0 #2E0D3320">
+                                                            <Grid RowDefinitions="Auto,*,10">
+                                                                <Border Background="#17563A" Padding="16,12">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                                        <Ellipse Width="28" Height="28" Fill="White" />
+                                                                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                                                                            <TextBlock Text="UNIVERSITAS GADJAH MADA" Foreground="White" FontWeight="Bold" FontSize="11" LetterSpacing="0.8" />
+                                                                            <TextBlock Text="KARTU TANDA MAHASISWA" Foreground="#CFE8DA" FontSize="10" LetterSpacing="0.5" />
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                                <Grid Grid.Row="1" ColumnDefinitions="88,16,*" Margin="16">
+                                                                    <Border Background="#C9D6CF" CornerRadius="6" Height="112" VerticalAlignment="Top">
+                                                                        <Ellipse Width="34" Height="34" Fill="#A9BBB1" />
+                                                                    </Border>
+                                                                    <StackPanel Grid.Column="2" Spacing="7">
+                                                                        <StackPanel Spacing="0">
+                                                                            <TextBlock Text="NAMA" FontSize="9" FontWeight="SemiBold" Foreground="#8A9A91" />
+                                                                            <TextBlock x:Name="lblCardName" FontSize="16" FontWeight="Bold" Foreground="#17241D" TextTrimming="CharacterEllipsis" />
+                                                                        </StackPanel>
+                                                                        <StackPanel Spacing="0">
+                                                                            <TextBlock Text="NIM" FontSize="9" FontWeight="SemiBold" Foreground="#8A9A91" />
+                                                                            <TextBlock x:Name="lblCardNim" FontSize="13" FontWeight="SemiBold" Foreground="#17241D" />
+                                                                        </StackPanel>
+                                                                        <StackPanel Spacing="0">
+                                                                            <TextBlock Text="FAKULTAS" FontSize="9" FontWeight="SemiBold" Foreground="#8A9A91" />
+                                                                            <TextBlock x:Name="lblCardFaculty" FontSize="13" FontWeight="SemiBold" Foreground="#17241D" TextTrimming="CharacterEllipsis" />
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                                <Border Grid.Row="2" Background="#2E9E68" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </Viewbox>
+                                                </Panel>
+                                                <StackPanel Grid.Row="1" Spacing="6" Margin="0,12,0,0" HorizontalAlignment="Center">
+                                                    <Button x:Name="btnOpenKtm" Classes="secondary" Content="Open full size" Height="32"
+                                                            HorizontalAlignment="Center" Padding="14,0" Click="btnOpenKtm_Click" />
+                                                    <TextBlock x:Name="lblKtmFile" Classes="muted" FontSize="11.5" TextAlignment="Center"
+                                                               TextWrapping="Wrap" MaxWidth="420" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
 
-                    <Border Grid.Row="2" BorderBrush="#DFECE5" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
-                        <ListBox x:Name="lvLeaderboard" Background="White">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="m:LeaderboardItem">
-                                    <Border BorderBrush="#EEF4F1" BorderThickness="0,0,0,1" Padding="6,8">
-                                        <Grid ColumnDefinitions="34,10,*,8,Auto">
-                                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
-                                                    Background="#228B5E" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding RankBadge}" Foreground="White"
-                                                           FontWeight="Bold" FontSize="12"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-
-                                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#1D352B"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="11"
-                                                           TextTrimming="CharacterEllipsis" />
+                                        <Border Grid.Column="1" BorderBrush="#E6EFEA" BorderThickness="1,0,0,0" Padding="16,14">
+                                            <StackPanel Spacing="12">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Classes="section" Text="Check against profile" Margin="0" />
+                                                    <TextBlock Classes="muted" FontSize="11.5" TextWrapping="Wrap"
+                                                               Text="Compare the card with what the student entered at sign-up." />
+                                                </StackPanel>
+                                                <StackPanel Spacing="0">
+                                                    <TextBlock Classes="caps" Text="NAME" />
+                                                    <TextBlock x:Name="lblCheckName" FontWeight="SemiBold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <StackPanel Spacing="0">
+                                                    <TextBlock Classes="caps" Text="NIM" />
+                                                    <TextBlock x:Name="lblCheckNim" FontWeight="SemiBold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <StackPanel Spacing="0">
+                                                    <TextBlock Classes="caps" Text="FACULTY" />
+                                                    <TextBlock x:Name="lblCheckFaculty" FontWeight="SemiBold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <StackPanel Spacing="0">
+                                                    <TextBlock Classes="caps" Text="ROLE" />
+                                                    <TextBlock x:Name="lblCheckRole" FontWeight="SemiBold" Foreground="#1D352B" />
+                                                </StackPanel>
                                             </StackPanel>
+                                        </Border>
+                                    </Grid>
 
-                                            <Border Grid.Column="4" Classes="pill" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Co2Text}" FontWeight="Bold"
-                                                           FontSize="11.5" Foreground="#14573B" />
-                                            </Border>
+                                    <!-- Action bar -->
+                                    <Border Grid.Row="2" Background="#F2FAF5" BorderBrush="#E6EFEA" BorderThickness="0,1,0,0" Padding="18,10">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock x:Name="lblActionHint" Classes="muted" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
+                                                       Text="Verifying marks the student as a trusted UGM account." />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                <Button x:Name="btnSuspendSelected" Classes="secondary" Content="Suspend" Width="90" Height="36"
+                                                        Click="btnSuspendSelected_Click" />
+                                                <Button x:Name="btnRejectSelected" Classes="danger" Content="Reject" Width="96" Height="36"
+                                                        Click="btnRejectSelected_Click" />
+                                                <Button x:Name="btnVerifySelected" Classes="primary" Content="Verify KTM" Width="120" Height="36"
+                                                        Click="btnVerifySelected_Click" />
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
-                </Grid>
-            </Border>
-        </Grid>
+                                </Grid>
 
-        <!-- Footer Bar -->
-        <Grid Grid.Row="8" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center"
-                       Text="Climate Action Alignment: Every shared trip removes 1 single-occupancy vehicle from UGM gates." />
-            <Button x:Name="btnLogout" Grid.Column="1" Classes="secondary" Content="Logout"
-                    Width="100" Height="40" Click="btnLogout_Click" />
+                                <StackPanel x:Name="pnlReviewEmpty" IsVisible="False" Spacing="6"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="No KTM to review" FontSize="16" FontWeight="Bold" Foreground="#14573B" HorizontalAlignment="Center" />
+                                    <TextBlock Classes="muted" HorizontalAlignment="Center"
+                                               Text="New sign-ups appear in the queue on the left." />
+                                </StackPanel>
+                            </Panel>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- Users -->
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Users" VerticalAlignment="Center" />
+                            <Border Classes="status" Background="#E8EEEA" Padding="7,0">
+                                <TextBlock x:Name="lblUsersBadge" Text="0" FontSize="11" Foreground="#5E7168" />
+                            </Border>
+                        </StackPanel>
+                    </TabItem.Header>
+
+                    <Border Classes="card" Padding="0" ClipToBounds="True">
+                        <Grid RowDefinitions="Auto,*">
+                            <Border Background="#F2FAF5" BorderBrush="#E6EFEA" BorderThickness="0,0,0,1" Padding="16,8">
+                                <Grid ColumnDefinitions="230,170,100,*,100,200">
+                                    <TextBlock Grid.Column="0" Classes="caps" Text="STUDENT" />
+                                    <TextBlock Grid.Column="1" Classes="caps" Text="NIM" />
+                                    <TextBlock Grid.Column="2" Classes="caps" Text="ROLE" />
+                                    <TextBlock Grid.Column="3" Classes="caps" Text="FACULTY" />
+                                    <TextBlock Grid.Column="4" Classes="caps" Text="STATUS" />
+                                </Grid>
+                            </Border>
+                            <ListBox x:Name="lvUsers" Grid.Row="1" Background="White">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="m:AdminUserItem">
+                                        <Border BorderBrush="#EEF4F1" BorderThickness="0,0,0,1" Padding="4,6">
+                                            <Grid ColumnDefinitions="230,170,100,*,100,200">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <Border Classes="avatar" Width="30" Height="30" CornerRadius="15">
+                                                        <TextBlock Text="{Binding Initials}" FontSize="11" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="#1D352B"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="180" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding Nim}" Classes="muted" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Role}" Classes="muted" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Faculty}" Classes="muted" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                                <Border Grid.Column="4" Classes="status"
+                                                        Classes.pending="{Binding IsPending}"
+                                                        Classes.rejected="{Binding IsRejected}"
+                                                        Classes.suspended="{Binding IsSuspended}">
+                                                    <TextBlock Text="{Binding Status}" />
+                                                </Border>
+                                                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                                    <Button Classes="secondary" Content="View KTM" Height="30" FontSize="12" Padding="10,0"
+                                                            Click="btnViewKtm_Click" />
+                                                    <Button Classes="danger" Content="Suspend" Width="78" Height="30" FontSize="12"
+                                                            IsVisible="{Binding CanSuspend}" Click="btnSuspendUser_Click" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                </TabItem>
+
+                <!-- CO2 leaderboard -->
+                <TabItem Header="CO2 leaderboard">
+                    <Border Classes="card" Padding="16,14">
+                        <Grid RowDefinitions="Auto,10,*">
+                            <StackPanel>
+                                <TextBlock Classes="section" Text="Campus CO2 savings leaderboard" Margin="0" />
+                                <TextBlock Classes="muted" FontSize="12" Text="Top UGM students reducing campus traffic &amp; emissions." />
+                            </StackPanel>
+                            <ListBox x:Name="lvLeaderboard" Grid.Row="2" Background="White">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="m:LeaderboardItem">
+                                        <Border BorderBrush="#EEF4F1" BorderThickness="0,0,0,1" Padding="6,8">
+                                            <Grid ColumnDefinitions="36,12,*,8,Auto">
+                                                <Border Grid.Column="0" Width="34" Height="34" CornerRadius="9"
+                                                        Background="#228B5E" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding RankBadge}" Foreground="White" FontWeight="Bold" FontSize="12"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#1D352B" />
+                                                    <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <Border Grid.Column="4" Classes="pill" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Co2Text}" FontWeight="Bold" FontSize="12" Foreground="#14573B" />
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                </TabItem>
+
+                <!-- Report -->
+                <TabItem Header="Sustainability report">
+                    <Border Classes="card" Padding="20,18">
+                        <StackPanel Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="section" Text="Sustainability report" Margin="0" />
+                                <TextBlock Classes="muted" FontSize="12"
+                                           Text="Summary of the last 30 days for the DTETI campus sustainability office." />
+                            </StackPanel>
+                            <Border Classes="soft" Padding="16,14">
+                                <TextBlock x:Name="lblReportSummary" Foreground="#14573B" FontWeight="Medium"
+                                           FontSize="13.5" TextWrapping="Wrap" LineHeight="22" />
+                            </Border>
+                            <Button x:Name="btnGenerateReport" Classes="primary" Content="Generate Report"
+                                    Width="160" Height="38" Click="btnGenerateReport_Click" />
+                            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                       Text="Climate Action Alignment: Every shared trip removes 1 single-occupancy vehicle from UGM gates." />
+                        </StackPanel>
+                    </Border>
+                </TabItem>
+            </TabControl>
         </Grid>
     </Grid>
 </Window>
-

@@ -9,6 +9,7 @@ namespace BarengIn.Desktop.Views;
 public partial class RegisterWindow : Window
 {
     private string ktmFile = "";
+    private string? ktmLocalPath;
 
     public RegisterWindow()
     {
@@ -29,6 +30,7 @@ public partial class RegisterWindow : Window
         if (files.Count > 0)
         {
             ktmFile = files[0].Name;
+            ktmLocalPath = files[0].TryGetLocalPath();
             lblKtm.Text = ktmFile;
         }
     }
@@ -76,6 +78,9 @@ public partial class RegisterWindow : Window
             await MessageBox.Show(this, "Database error: " + ex.Message);
             return;
         }
+
+        // Keep a copy of the KTM photo so the admin can open it during verification.
+        KtmStore.Save(nim, ktmLocalPath);
 
         AppSession.Reset();
         AppSession.Name = name;

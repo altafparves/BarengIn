@@ -1,5 +1,7 @@
 using System.ComponentModel;
 
+using BarengIn.Desktop.Logic;
+
 namespace BarengIn.Desktop.Models;
 
 public class RequestItem : INotifyPropertyChanged
@@ -61,6 +63,13 @@ public class RequestItem : INotifyPropertyChanged
         }
     }
 
+    public string Initials => Display.Initials(Passenger);
+    public string PickupLine => string.IsNullOrWhiteSpace(PassengerNim) ? $"{Pickup}  ·  {Faculty}" : $"{Pickup}  ·  {Faculty}  ·  {PassengerNim}";
+    public string HobbiesText => string.IsNullOrWhiteSpace(Hobbies) ? "" : "Hobbies: " + Hobbies;
+    public bool HasHobbies => !string.IsNullOrWhiteSpace(Hobbies);
+    public string BioText => string.IsNullOrWhiteSpace(Bio) ? "" : $"\u201C{Bio}\u201D";
+    public bool HasBio => !string.IsNullOrWhiteSpace(Bio);
+
     public bool HasProfileSummary => !string.IsNullOrWhiteSpace(ProfileSummary);
 
     public string Status
@@ -71,10 +80,12 @@ public class RequestItem : INotifyPropertyChanged
             status = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPending)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsApproved)));
         }
     }
 
     public bool IsPending => status == "Pending";
+    public bool IsApproved => status == "Approved";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 }

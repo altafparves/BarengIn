@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BarengIn.Desktop.Views.KtmViewerWindow"
+        Title="BarengIn - KTM document"
+        Width="900" Height="680"
+        MinWidth="520" MinHeight="420"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Background="#F4F8F6">
+
+    <Grid RowDefinitions="Auto,*">
+        <Border Classes="appHeader">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblViewerTitle" FontSize="16" FontWeight="Bold" Foreground="#14573B" Text="KTM document" />
+                    <TextBlock x:Name="lblViewerFile" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="btnZoomOut" Classes="secondary" Content="−" Width="36" Height="34" Click="btnZoomOut_Click" ToolTip.Tip="Zoom out" />
+                    <Button x:Name="btnZoomFit" Classes="secondary" Content="Fit" Width="56" Height="34" Click="btnZoomFit_Click" />
+                    <Button x:Name="btnZoomIn" Classes="secondary" Content="+" Width="36" Height="34" Click="btnZoomIn_Click" ToolTip.Tip="Zoom in" />
+                    <Button x:Name="btnRotate" Classes="secondary" Content="Rotate" Width="72" Height="34" Click="btnRotate_Click" />
+                    <Button x:Name="btnOpenExternal" Classes="secondary" Content="Open file" Width="92" Height="34" Click="btnOpenExternal_Click" />
+                    <Button x:Name="btnClose" Classes="primary" Content="Close" Width="80" Height="34" Click="btnClose_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Background="#E5ECE8" Margin="16" CornerRadius="10" ClipToBounds="True">
+            <Panel>
+                <ScrollViewer x:Name="svImage" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <LayoutTransformControl x:Name="ltImage" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Image x:Name="imgFull" Stretch="Uniform" Margin="16" />
+                    </LayoutTransformControl>
+                </ScrollViewer>
+                <TextBlock x:Name="lblNoImage" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" Foreground="#5E7168"
+                           Text="The KTM photo for this student is not stored on this computer." />
+            </Panel>
+        </Border>
+    </Grid>
+</Window>

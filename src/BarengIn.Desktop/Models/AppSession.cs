@@ -24,6 +24,15 @@ public static class AppSession
     public static ObservableCollection<LeaderboardItem> Leaderboard { get; private set; } = new();
     public static Trip? SeededDriverTrip { get; private set; }
 
+    /// <summary>Passenger trips kept in memory when the database is offline (newest first).</summary>
+    public static List<MyTrip> PassengerTrips { get; private set; } = new();
+
+    /// <summary>Trip cards the passenger closed (declined, cancelled or rated) during this session.</summary>
+    public static HashSet<int> DismissedTrips { get; private set; } = new();
+
+    /// <summary>The driver's vehicle while offline (sample mode); the database holds it otherwise.</summary>
+    public static (string Model, string Color, string Plate, int Seats)? OfflineVehicle { get; set; }
+
     public static void SignIn(User user)
     {
         SignIn(user, null, null, user.Bio);
@@ -78,12 +87,16 @@ public static class AppSession
 
     private static void InitializeDriverStateIfNeeded()
     {
+        PassengerTrips = new List<MyTrip>();
+        DismissedTrips = new HashSet<int>();
         DriverTrips = new ObservableCollection<TripRow>();
         DriverRequests = new ObservableCollection<RequestItem>();
         SeededDriverTrip = null;
+        OfflineVehicle = null;
 
         if (CurrentUser is Driver driver && !AppDb.IsAvailable)
         {
+            OfflineVehicle = ("Mazda 6", "Red", "AB 1421 MZ", 4);
             SeededDriverTrip = new Trip(
                 driver.UserId,
                 driver.Vehicles[0].VehicleId,
@@ -171,5 +184,7 @@ public static class AppSession
         AdminUsers = new ObservableCollection<AdminUserItem>();
         Leaderboard = new ObservableCollection<LeaderboardItem>();
         SeededDriverTrip = null;
+        PassengerTrips = new List<MyTrip>();
+        DismissedTrips = new HashSet<int>();
     }
 }
