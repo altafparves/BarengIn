@@ -386,7 +386,18 @@ public partial class DriverWindow : Window
         tbOrigin.Text = "";
         bdrSuggestions.IsVisible = false;
         suppressSuggestions = false;
+        tabDriver.SelectedItem = tabTrips;
         await UpdateRoutePreviewAsync(origin, faculty);
+    }
+
+    private void btnNewTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        tabDriver.SelectedItem = tabPost;
+    }
+
+    private void btnBackToTrips_Click(object? sender, RoutedEventArgs e)
+    {
+        tabDriver.SelectedItem = tabTrips;
     }
 
     private int lastPaidCost = 5000;
@@ -661,7 +672,8 @@ public partial class DriverWindow : Window
 
         lvBookings.ItemsSource = openBookings;
         lblNoBookings.IsVisible = openBookings.Count == 0;
-        tabBookings.Header = openBookings.Count == 0 ? "Ride bookings" : $"Ride bookings ({openBookings.Count})";
+        bdrBookingsBadge.IsVisible = openBookings.Count > 0;
+        bdrBookingsBadgeText.Text = openBookings.Count > 9 ? "9+" : openBookings.Count.ToString();
 
         int near = openBookings.Count(b => b.DistanceKm >= 0 && b.DistanceKm <= DemandLogic.NearbyRadiusKm);
         lblDemand.Text = openBookings.Count switch
@@ -821,7 +833,7 @@ public partial class DriverWindow : Window
 
         RefreshBookings();
         UpdateSummary();
-        tabRequests.SelectedItem = tabTripRequests;
+        tabDriver.SelectedItem = tabTrips;
         return true;
     }
 

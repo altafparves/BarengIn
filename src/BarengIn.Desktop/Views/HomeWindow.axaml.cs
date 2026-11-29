@@ -185,7 +185,7 @@ public partial class HomeWindow : Window
         }
 
         UpdateMap(origin, faculty);
-        tabResults.SelectedItem = tabMap;
+        tabResults.SelectedItem = tabMyTrip;
         return true;
     }
 
@@ -227,6 +227,7 @@ public partial class HomeWindow : Window
     {
         currentBooking = booking;
         bdrBooking.IsVisible = booking is not null;
+        UpdateNoTrip();
         if (booking is null)
         {
             return;
@@ -314,6 +315,7 @@ public partial class HomeWindow : Window
     {
         currentTrip = trip;
         bdrMyTrip.IsVisible = trip is not null;
+        UpdateNoTrip();
         if (trip is null)
         {
             return;
@@ -535,9 +537,16 @@ public partial class HomeWindow : Window
         await UpdateRoutePreviewAsync(selected.Title, faculty);
     }
 
+    /// <summary>The My trip tab shows an empty state until there is a booking or a trip to follow.</summary>
+    private void UpdateNoTrip()
+    {
+        bdrNoTrip.IsVisible = !bdrBooking.IsVisible && !bdrMyTrip.IsVisible;
+    }
+
     private void UpdateCo2Label()
     {
         lblCo2.Text = Display.Co2(AppSession.Co2Saved);
+        lblProfileCo2.Text = AppSession.Co2Saved.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " kg CO2 saved";
     }
 
     private async void btnFind_Click(object? sender, RoutedEventArgs e)
@@ -700,7 +709,8 @@ public partial class HomeWindow : Window
         // CO2 is never added on request: it only counts once the driver completes the trip.
         UpdateCo2Label();
         RefreshMyTrip();
-        lblSelectedRide.Text = "Request sent to " + ride.Driver + ". Follow it in My trip above.";
+        lblSelectedRide.Text = "Request sent to " + ride.Driver + ". Follow it on the My trip tab.";
+        tabResults.SelectedItem = tabMyTrip;
     }
 
     private void btnProfile_Click(object? sender, RoutedEventArgs e)

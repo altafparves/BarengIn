@@ -127,7 +127,7 @@ public class DemandTests
 
         Assert.True(await home.BookRideAsync());
         Assert.True(home.Find<Border>("bdrBooking").IsVisible);
-        Assert.Same(home.Find<TabItem>("tabMap"), home.Find<TabControl>("tabResults").SelectedItem);
+        Assert.Same(home.Find<TabItem>("tabMyTrip"), home.Find<TabControl>("tabResults").SelectedItem);
         Assert.Equal(0m, home.CurrentBooking!.Fare);
         Assert.Contains("free ride", home.Find<TextBlock>("lblBookingSubline").Text);
         Assert.Contains("Sendowo", home.Find<TextBlock>("lblBookingHeadline").Text);
@@ -145,7 +145,8 @@ public class DemandTests
         driver.Show();
 
         Assert.Equal(3, driver.OpenBookings.Count);
-        Assert.Equal("Ride bookings (3)", driver.Find<TabItem>("tabBookings").Header);
+        Assert.True(driver.Find<Border>("bdrBookingsBadge").IsVisible);
+        Assert.Equal("3", driver.Find<TextBlock>("bdrBookingsBadgeText").Text);
         Assert.StartsWith("3 riders are looking for a ride", driver.Find<TextBlock>("lblDemand").Text);
 
         driver.Find<TextBox>("tbDriverArea").Text = "Pogung Lor";
@@ -165,7 +166,7 @@ public class DemandTests
         var rider = AppSession.DriverRequests[0];
         Assert.Equal("Nadia Putri", rider.Passenger);
         Assert.True(rider.IsApproved);
-        Assert.Same(driver.Find<TabItem>("tabTripRequests"), driver.Find<TabControl>("tabRequests").SelectedItem);
+        Assert.Same(driver.Find<TabItem>("tabTrips"), driver.Find<TabControl>("tabDriver").SelectedItem);
     }
 
     [AvaloniaFact]
@@ -419,12 +420,12 @@ public class DemandTests
         AppSession.Name = "Satrio";
         var driver = new DriverWindow();
         driver.Show();
-        driver.Find<TabControl>("tabRequests").SelectedItem = driver.Find<TabItem>("tabBookings");
+        driver.Find<TabControl>("tabDriver").SelectedItem = driver.Find<TabItem>("tabBookings");
         driver.Find<TextBox>("tbDriverArea").Text = "Pogung Lor";
         await driver.SetOnlineAsync(true);
         driver.Find<CheckBox>("chkFree").IsChecked = true;
         Shot(driver, "driver-bookings");
-        driver.Find<TabControl>("tabRequests").SelectedItem = driver.Find<TabItem>("tabDriverMap");
+        driver.Find<TabControl>("tabDriver").SelectedItem = driver.Find<TabItem>("tabDriverMap");
         Shot(driver, "driver-map");
         await driver.AcceptBookingAsync(driver.OpenBookings[0]);
         Shot(driver, "driver-accepted");

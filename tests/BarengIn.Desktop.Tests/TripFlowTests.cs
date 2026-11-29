@@ -120,11 +120,11 @@ public class TripFlowTests
         home.RefreshMyTrip();
 
         Assert.Equal("Completed", home.Find<TextBlock>("lblTripStatus").Text);
-        Assert.True(home.Find<Grid>("pnlRate").IsVisible);
+        Assert.True(home.Find<StackPanel>("pnlRate").IsVisible);
 
         home.Click("btnRate5");
         Assert.Equal(5, trip.MyRating);
-        Assert.False(home.Find<Grid>("pnlRate").IsVisible);
+        Assert.False(home.Find<StackPanel>("pnlRate").IsVisible);
         Assert.True(home.Find<TextBlock>("lblRated").IsVisible);
 
         home.Click("btnTripDismiss");
