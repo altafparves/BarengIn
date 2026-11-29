@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:BarengIn.Desktop.Logic"
+        x:Class="BarengIn.Desktop.Views.ChatWindow"
+        Title="BarengIn - Messages"
+        Width="400" Height="820"
+        MinWidth="360" MinHeight="640"
+        CanResize="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+            <Grid ColumnDefinitions="Auto,10,Auto,10,*">
+                <Button x:Name="btnBack" Classes="secondary" Content="Back" Height="34" Click="btnBack_Click" />
+                <Border Grid.Column="2" Classes="avatar" Width="38" Height="38" CornerRadius="19">
+                    <TextBlock x:Name="lblChatInitials" FontSize="13" />
+                </Border>
+                <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock x:Name="lblChatTitle" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="lblChatSubtitle" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Panel Grid.Row="1">
+            <ScrollViewer x:Name="svMessages" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="lvMessages" Margin="12,12,12,12">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="l:ChatBubble">
+                            <Border Classes="bubble" Classes.mine="{Binding IsMine}">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding SenderName}" Classes="bubbleName" IsVisible="{Binding IsTheirs}" />
+                                    <SelectableTextBlock Text="{Binding Body}" Classes="bubbleBody" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding TimeText}" Classes="bubbleTime" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <StackPanel x:Name="pnlEmpty" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32,0">
+                <PathIcon Data="{StaticResource IconChat}" Width="34" Height="34" Foreground="{DynamicResource MutedBrush}" />
+                <TextBlock Text="No messages yet" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
+                <TextBlock x:Name="lblEmptyHint" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" FontSize="12.5" />
+            </StackPanel>
+        </Panel>
+
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,10,12,14">
+            <Grid ColumnDefinitions="*,8,Auto">
+                <TextBox x:Name="tbMessage" PlaceholderText="Write a message" MaxLength="500" AcceptsReturn="False" KeyDown="tbMessage_KeyDown" />
+                <Button x:Name="btnSend" Grid.Column="2" Classes="primary" Content="Send" Height="38" Padding="18,0" Click="btnSend_Click" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

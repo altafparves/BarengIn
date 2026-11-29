@@ -138,6 +138,7 @@ public static class AppSession
         SeededDriverTrip = null;
         OfflineVehicle = null;
         Logic.DemandLogic.ResetOffline();
+        Logic.ChatLogic.ResetOffline();
 
         if (CurrentUser is Driver driver && !AppDb.IsAvailable)
         {
@@ -232,5 +233,6 @@ public static class AppSession
         PassengerTrips = new List<MyTrip>();
         DismissedTrips = new HashSet<int>();
         Logic.DemandLogic.ResetOffline();
+        Logic.ChatLogic.ResetOffline();
     }
 }

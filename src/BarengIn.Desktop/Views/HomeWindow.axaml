@@ -310,6 +310,13 @@
                                         </Border>
                                     </Grid>
                                 </Border>
+                                <Button x:Name="btnMessageDriver" Classes="secondary" HorizontalAlignment="Stretch" Height="44"
+                                        IsVisible="False" Click="btnMessageDriver_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource IconChat}" Width="16" Height="16" />
+                                        <TextBlock x:Name="lblMessageDriver" Text="Message driver" />
+                                    </StackPanel>
+                                </Button>
                                 <Grid ColumnDefinitions="*,Auto">
                                     <SelectableTextBlock x:Name="lblTripPhone" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                     <TextBlock x:Name="lblTripFare" Grid.Column="1" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource HeadingBrush}" VerticalAlignment="Center" />

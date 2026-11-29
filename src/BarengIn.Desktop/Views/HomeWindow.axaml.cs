@@ -333,6 +333,21 @@ public partial class HomeWindow : Window
         }
     }
 
+    /// <summary>Opens the trip chat with the driver of the trip on the My trip card.</summary>
+    public ChatWindow? OpenDriverChat()
+    {
+        if (currentTrip is not { ShowContact: true } trip)
+        {
+            return null;
+        }
+
+        var chat = new ChatWindow(trip.RideId, trip.DriverName, trip.VehicleText + " · " + trip.Departs);
+        chat.Show();
+        return chat;
+    }
+
+    private void btnMessageDriver_Click(object? sender, RoutedEventArgs e) => OpenDriverChat();
+
     private void btnSettings_Click(object? sender, RoutedEventArgs e)
     {
         Navigator.Go<SettingsWindow>(this);
@@ -386,6 +401,8 @@ public partial class HomeWindow : Window
         lblTripPhone.Text = trip.ShowContact && !string.IsNullOrWhiteSpace(trip.DriverPhone)
             ? "Contact: " + trip.DriverPhone
             : "Contact shared after the driver accepts";
+        btnMessageDriver.IsVisible = trip.ShowContact;
+        lblMessageDriver.Text = "Message " + trip.DriverName;
         lblTripPlate.Text = string.IsNullOrWhiteSpace(trip.PlateNumber) ? "-" : trip.PlateNumber;
         bdrPlate.IsVisible = !string.IsNullOrWhiteSpace(trip.PlateNumber);
         lblTripFare.Text = trip.CostText + " · " + trip.Departs;

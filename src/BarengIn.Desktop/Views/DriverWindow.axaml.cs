@@ -656,6 +656,24 @@ public partial class DriverWindow : Window
         }
     }
 
+    /// <summary>Opens the trip chat with the riders accepted on a trip.</summary>
+    public ChatWindow OpenTripChat(TripRow trip)
+    {
+        int riders = AppSession.DriverRequests.Count(r => r.IsApproved && (trip.DbRideId == 0 || r.DbRideId == trip.DbRideId));
+        string subtitle = (riders == 1 ? "1 rider" : $"{riders} riders") + " · " + trip.Departs;
+        var chat = new ChatWindow(trip.DbRideId, trip.Pickup + " to " + trip.Faculty, subtitle);
+        chat.Show();
+        return chat;
+    }
+
+    private void btnMessageRiders_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TripRow trip })
+        {
+            OpenTripChat(trip);
+        }
+    }
+
     private void btnSettings_Click(object? sender, RoutedEventArgs e)
     {
         Navigator.Go<SettingsWindow>(this);

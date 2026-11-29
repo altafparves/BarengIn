@@ -141,6 +141,8 @@ public static class AppDb
 
     public static DemandRepository Demand => new DemandRepository(new Database(ConnectionString));
 
+    public static MessageRepository Messages => new MessageRepository(new Database(ConnectionString));
+
     public static Func<string, string, CancellationToken, Task<RouteEstimate>> RouteEstimator { get; set; } =
         EstimateRouteWithDefaultServiceAsync;
 

@@ -440,6 +440,38 @@
             <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderBrush" Value="#228B5E" />
         </Style>
+        <Style Selector="Border.bubble">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16,16,16,4" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="MaxWidth" Value="290" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.bubble.mine">
+            <Setter Property="Background" Value="#228B5E" />
+            <Setter Property="BorderBrush" Value="#228B5E" />
+            <Setter Property="CornerRadius" Value="16,16,4,16" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="TextBlock.bubbleName">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource HeadingBrush}" />
+        </Style>
+        <Style Selector="SelectableTextBlock.bubbleBody">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.bubbleTime">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="Border.bubble.mine SelectableTextBlock.bubbleBody, Border.bubble.mine TextBlock.bubbleTime">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
         <Style Selector="TextBlock.screenTitle">
             <Setter Property="FontSize" Value="22" />
             <Setter Property="FontWeight" Value="Bold" />
