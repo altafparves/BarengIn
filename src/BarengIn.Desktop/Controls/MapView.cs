@@ -160,7 +160,8 @@ public sealed class MapView : Control
                 return new Rect(p.X - 70, p.Y - 50, 140, 80);
             }).ToList();
             DrawSchematic(context, zoom, originX, originY, w, h, ToScreen, avoid);
-            bool anyTile = DrawTiles(context, zoom, originX, originY, w, h);
+            bool google = DrawGoogleStatic(context, zoom, cx, cy, w, h);
+            bool anyTile = google || DrawTiles(context, zoom, originX, originY, w, h);
 
             if (me is not null && RadiusKm > 0)
             {
@@ -206,7 +207,7 @@ public sealed class MapView : Control
                 DrawCallout(context, m, ToScreen(m.Lat, m.Lon), taken, w, h);
             }
 
-            string credit = anyTile ? "© OpenStreetMap contributors" : "Offline map · positions approximate";
+            string credit = google ? "Map data © Google" : anyTile ? "© OpenStreetMap contributors" : "Offline map · positions approximate";
             var ft = Text(credit, 10, LabelBrush);
             var box = new Rect(w - ft.Width - 12, h - ft.Height - 6, ft.Width + 8, ft.Height + 2);
             context.FillRectangle(new SolidColorBrush(Colors.White, 0.8), box);
@@ -305,6 +306,60 @@ public sealed class MapView : Control
         }
 
         return any;
+    }
+
+    /// <summary>
+    /// With a Google Maps key, draws one Static Maps image centred on the view (same Web Mercator
+    /// projection and zoom as the tiles, so markers line up). Returns false until it has loaded,
+    /// and the OpenStreetMap tiles show meanwhile.
+    /// </summary>
+    private static bool DrawGoogleStatic(DrawingContext context, int zoom, double cx, double cy, double w, double h)
+    {
+        string? apiKey = AppDb.GoogleMapsKey;
+        if (!TilesEnabled || string.IsNullOrWhiteSpace(apiKey))
+        {
+            return false;
+        }
+
+        int sw = (int)Math.Clamp(Math.Ceiling(w), 1, 640);
+        int sh = (int)Math.Clamp(Math.Ceiling(h), 1, 640);
+        double lat = GeoMath.PixelYToLat(cy, zoom);
+        double lon = GeoMath.PixelXToLon(cx, zoom);
+        string center = lat.ToString("0.000000", CultureInfo.InvariantCulture) + "," + lon.ToString("0.000000", CultureInfo.InvariantCulture);
+        string cacheKey = $"g/{center}/{zoom}/{sw}x{sh}";
+        if (Tiles.TryGetValue(cacheKey, out var bmp))
+        {
+            context.DrawImage(bmp, new Rect(bmp.Size), new Rect(w / 2 - sw / 2.0, h / 2 - sh / 2.0, sw, sh));
+            return true;
+        }
+
+        if (DateTime.UtcNow >= pausedUntil && Loading.TryAdd(cacheKey, 0))
+        {
+            string url = "https://maps.googleapis.com/maps/api/staticmap?center=" + center
+                + "&zoom=" + zoom.ToString(CultureInfo.InvariantCulture)
+                + "&size=" + sw + "x" + sh + "&scale=2&style=feature:poi.business%7Cvisibility:off"
+                + "&key=" + Uri.EscapeDataString(apiKey);
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    byte[] bytes = await TileClient.GetByteArrayAsync(url);
+                    using var ms = new MemoryStream(bytes);
+                    Tiles[cacheKey] = new Bitmap(ms);
+                    TileArrived?.Invoke();
+                }
+                catch
+                {
+                    pausedUntil = DateTime.UtcNow.AddMinutes(1);
+                }
+                finally
+                {
+                    Loading.TryRemove(cacheKey, out _);
+                }
+            });
+        }
+
+        return false;
     }
 
     private static void RequestTile(int z, int x, int y, string key)

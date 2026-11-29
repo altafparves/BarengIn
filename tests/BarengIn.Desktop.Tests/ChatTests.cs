@@ -144,3 +144,36 @@ public class ChatTests
         }
     }
 }
+
+public class GoogleMapsConfigTests
+{
+    [Fact]
+    public void DotEnv_ProvidesMapsKey_AndGoogleResponsesParse()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "barengin-env-" + Guid.NewGuid().ToString("N"));
+        string nested = Path.Combine(root, "src", "app");
+        Directory.CreateDirectory(nested);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, ".env.local"), "# local\nBARENGIN_DB=Host=x\nexport BARENGIN_GOOGLE_MAPS_KEY=\"abc123\"\n");
+            Assert.Equal("abc123", AppDb.TryLoadDotEnvValue(AppDb.GoogleMapsKeyName, nested));
+            Assert.Null(AppDb.TryLoadDotEnvValue("NOPE_KEY", nested));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+
+        var places = BarengIn.Infrastructure.Services.RouteApiService.ParseGooglePlaces(
+            "{\"places\":[{\"displayName\":{\"text\":\"Pogung Dalangan\"},\"formattedAddress\":\"Sinduadi, Sleman\",\"location\":{\"latitude\":-7.7604,\"longitude\":110.3711}},{\"displayName\":{\"text\":\"No location\"}}]}");
+        var p = Assert.Single(places);
+        Assert.Equal("Pogung Dalangan", p.Title);
+        Assert.Equal(-7.7604, p.Lat, 4);
+
+        var geo = BarengIn.Infrastructure.Services.RouteApiService.ParseGoogleGeocode(
+            "{\"results\":[{\"geometry\":{\"location\":{\"lat\":-7.77,\"lng\":110.41}}}],\"status\":\"OK\"}");
+        Assert.Equal((-7.77, 110.41), geo);
+        Assert.Null(BarengIn.Infrastructure.Services.RouteApiService.ParseGoogleGeocode("{\"results\":[],\"status\":\"ZERO_RESULTS\"}"));
+        Assert.Empty(BarengIn.Infrastructure.Services.RouteApiService.ParseGooglePlaces("not json"));
+    }
+}

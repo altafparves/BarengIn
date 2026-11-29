@@ -32,6 +32,29 @@ public sealed class RouteApiService : IDisposable
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(4);
     public const string DefaultUserAgent = "BarengIn-UGM-Carpool/1.0 (https://github.com/altafparvesh/BarengIn)";
 
+    /// <summary>
+    /// Returns the Google Maps API key when one is configured (BARENGIN_GOOGLE_MAPS_KEY), otherwise null.
+    /// With a key, place search uses Places API (New) Text Search and geocoding uses the Geocoding API;
+    /// without one (or if Google fails) the free OpenStreetMap services are used as before.
+    /// </summary>
+    public static Func<string?> GoogleMapsKeyProvider { get; set; } = () => null;
+
+    private static string? GoogleKey
+    {
+        get
+        {
+            try
+            {
+                string? k = GoogleMapsKeyProvider();
+                return string.IsNullOrWhiteSpace(k) ? null : k.Trim();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+
     private static readonly (double Lat, double Lon) BulaksumurFallback = (-7.7702, 110.3775);
     private static readonly Regex JakalWordRegex = new(@"\bJakal\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -409,6 +432,38 @@ public sealed class RouteApiService : IDisposable
         int localCap = Math.Max(1, maxResults / 2);
         var results = localMatches.Take(localCap).ToList();
 
+        if (GoogleKey is { } googleKey)
+        {
+            try
+            {
+                foreach (PlaceSuggestion g in await SearchGooglePlacesAsync(query.Trim(), googleKey, maxResults, ct).ConfigureAwait(false))
+                {
+                    if (results.Count >= maxResults)
+                    {
+                        break;
+                    }
+
+                    if (!results.Any(r => r.Title.Equals(g.Title, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        results.Add(g);
+                    }
+                }
+
+                if (results.Count > localCap)
+                {
+                    return FillWithLocal(results, localMatches, localCap, maxResults);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Fall through to OpenStreetMap.
+            }
+        }
+
         try
         {
             string trimmed = query.Trim();
@@ -449,6 +504,11 @@ public sealed class RouteApiService : IDisposable
             // Keep instant local suggestions if live Nominatim autocomplete fails.
         }
 
+        return FillWithLocal(results, localMatches, localCap, maxResults);
+    }
+
+    private static List<PlaceSuggestion> FillWithLocal(List<PlaceSuggestion> results, IReadOnlyList<PlaceSuggestion> localMatches, int localCap, int maxResults)
+    {
         foreach (PlaceSuggestion local in localMatches.Skip(localCap))
         {
             if (results.Count >= maxResults)
@@ -456,10 +516,108 @@ public sealed class RouteApiService : IDisposable
                 break;
             }
 
-            results.Add(local);
+            if (!results.Any(r => r.Title.Equals(local.Title, StringComparison.OrdinalIgnoreCase)))
+            {
+                results.Add(local);
+            }
         }
 
         return results;
+    }
+
+    private async Task<IReadOnlyList<PlaceSuggestion>> SearchGooglePlacesAsync(string query, string key, int maxResults, CancellationToken ct)
+    {
+        var body = new
+        {
+            textQuery = query,
+            languageCode = "id",
+            regionCode = "ID",
+            maxResultCount = Math.Clamp(maxResults, 1, 10),
+            locationBias = new { circle = new { center = new { latitude = BulaksumurFallback.Lat, longitude = BulaksumurFallback.Lon }, radius = 15000.0 } },
+        };
+        using var req = new HttpRequestMessage(HttpMethod.Post, "https://places.googleapis.com/v1/places:searchText")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json"),
+        };
+        req.Headers.TryAddWithoutValidation("X-Goog-Api-Key", key);
+        req.Headers.TryAddWithoutValidation("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.location");
+        using HttpResponseMessage resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+        {
+            return Array.Empty<PlaceSuggestion>();
+        }
+
+        return ParseGooglePlaces(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+    }
+
+    /// <summary>Reads a Places API (New) Text Search response into suggestions.</summary>
+    public static IReadOnlyList<PlaceSuggestion> ParseGooglePlaces(string? json)
+    {
+        var list = new List<PlaceSuggestion>();
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return list;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("places", out JsonElement places) || places.ValueKind != JsonValueKind.Array)
+            {
+                return list;
+            }
+
+            foreach (JsonElement p in places.EnumerateArray())
+            {
+                string title = p.TryGetProperty("displayName", out var dn) && dn.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
+                string address = p.TryGetProperty("formattedAddress", out var fa) ? fa.GetString() ?? "" : "";
+                if (title.Length == 0
+                    || !p.TryGetProperty("location", out var loc)
+                    || !TryReadInvariantDouble(loc, "latitude", out double lat)
+                    || !TryReadInvariantDouble(loc, "longitude", out double lon))
+                {
+                    continue;
+                }
+
+                list.Add(new PlaceSuggestion(title, address, lat, lon));
+            }
+        }
+        catch
+        {
+            // Malformed response: no suggestions.
+        }
+
+        return list;
+    }
+
+    /// <summary>Reads the first result of a Geocoding API response.</summary>
+    public static (double Lat, double Lon)? ParseGoogleGeocode(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("results", out JsonElement results)
+                && results.ValueKind == JsonValueKind.Array
+                && results.GetArrayLength() > 0
+                && results[0].TryGetProperty("geometry", out var geo)
+                && geo.TryGetProperty("location", out var loc)
+                && TryReadInvariantDouble(loc, "lat", out double lat)
+                && TryReadInvariantDouble(loc, "lng", out double lon))
+            {
+                return (lat, lon);
+            }
+        }
+        catch
+        {
+            // Malformed response.
+        }
+
+        return null;
     }
 
     public static IReadOnlyList<PlaceSuggestion> ParseNominatimSuggestions(string? json)
@@ -651,6 +809,28 @@ public sealed class RouteApiService : IDisposable
 
     private async Task<(double Lat, double Lon)?> TryGeocodeAsync(string pickupQuery, CancellationToken ct)
     {
+        if (GoogleKey is { } key)
+        {
+            try
+            {
+                string q = pickupQuery.Contains("Yogyakarta", StringComparison.OrdinalIgnoreCase) ? pickupQuery : $"{pickupQuery}, Yogyakarta";
+                string url = $"https://maps.googleapis.com/maps/api/geocode/json?region=id&address={Uri.EscapeDataString(q)}&key={Uri.EscapeDataString(key)}";
+                using HttpResponseMessage g = await _httpClient.GetAsync(url, ct).ConfigureAwait(false);
+                if (g.IsSuccessStatusCode && ParseGoogleGeocode(await g.Content.ReadAsStringAsync(ct).ConfigureAwait(false)) is { } hit)
+                {
+                    return hit;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Fall back to OpenStreetMap.
+            }
+        }
+
         string queryText = pickupQuery.Contains("Yogyakarta", StringComparison.OrdinalIgnoreCase)
             ? pickupQuery
             : $"{pickupQuery}, Yogyakarta, Indonesia";
