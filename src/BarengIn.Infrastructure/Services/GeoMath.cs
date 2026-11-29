@@ -16,11 +16,22 @@ public static class GeoMath
         return EarthRadiusKm * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
     }
 
-    /// <summary>"350 m away" under 1 km, "1.4 km away" otherwise.</summary>
+    /// <summary>Grid step for shared positions: about 550 m, so nobody's exact spot is stored or shown.</summary>
+    public const double AreaGridDegrees = 0.005;
+
+    /// <summary>
+    /// Snaps a point to the centre of its ~550 m grid cell. Pickup and driver positions are only
+    /// ever stored and shown at this rough-area level.
+    /// </summary>
+    public static (double Lat, double Lon) RoughArea(double lat, double lon) =>
+        (Snap(lat), Snap(lon));
+
+    private static double Snap(double v) =>
+        Math.Round((Math.Floor(v / AreaGridDegrees) + 0.5) * AreaGridDegrees, 6);
+
+    /// <summary>Rough distance, since positions are areas: "under 1 km", "about 1 km", "about 3 km".</summary>
     public static string DistanceText(double km) =>
-        km < 1
-            ? $"{Math.Max(50, Math.Round(km * 1000 / 50) * 50):0} m"
-            : km.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km";
+        km < 0.75 ? "under 1 km" : $"about {Math.Max(1, Math.Round(km)):0} km";
 
     /// <summary>Rough minutes for a car to cover the distance in campus traffic (about 20 km/h, at least 1 minute).</summary>
     public static int EtaMinutes(double km) => Math.Max(1, (int)Math.Round(km / 20.0 * 60));

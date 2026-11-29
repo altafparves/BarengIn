@@ -75,17 +75,18 @@ public static class DemandLogic
     public static List<NearbyDriverItem> NearbyDrivers(double lat, double lon, IEnumerable<DriverPosition> positions, string? excludeNim = null) =>
         positions
             .Where(p => string.IsNullOrWhiteSpace(excludeNim) || !p.DriverNim.Equals(excludeNim, StringComparison.OrdinalIgnoreCase))
-            .Select(p => new NearbyDriverItem
+            .Select(p => (p, Rough: GeoMath.RoughArea(p.Lat, p.Lng)))
+            .Select(x => new NearbyDriverItem
             {
-                Name = p.DriverName,
-                Nim = p.DriverNim,
-                Area = p.Area,
-                Lat = p.Lat,
-                Lon = p.Lng,
-                VehicleText = p.VehicleText,
-                Rating = p.Rating,
-                IsLive = p.IsLive,
-                DistanceKm = GeoMath.DistanceKm(lat, lon, p.Lat, p.Lng),
+                Name = x.p.DriverName,
+                Nim = x.p.DriverNim,
+                Area = x.p.Area,
+                Lat = x.Rough.Lat,
+                Lon = x.Rough.Lon,
+                VehicleText = x.p.VehicleText,
+                Rating = x.p.Rating,
+                IsLive = x.p.IsLive,
+                DistanceKm = GeoMath.DistanceKm(lat, lon, x.Rough.Lat, x.Rough.Lon),
             })
             .OrderBy(d => d.DistanceKm)
             .ToList();
@@ -123,19 +124,20 @@ public static class DemandLogic
 
         var items = records
             .Where(b => string.IsNullOrWhiteSpace(excludeNim) || !b.PassengerNim.Equals(excludeNim, StringComparison.OrdinalIgnoreCase))
-            .Select(b => new BookingItem
+            .Select(b => (b, Rough: GeoMath.RoughArea(b.PickupLat, b.PickupLng)))
+            .Select(x => new BookingItem
             {
-                BookingId = b.BookingId,
-                PassengerName = b.PassengerName,
-                PassengerNim = b.PassengerNim,
-                Pickup = b.PickupAddress,
-                Lat = b.PickupLat,
-                Lon = b.PickupLng,
-                Faculty = b.Faculty,
-                Departure = b.Departure,
-                Seats = b.Seats,
-                Fare = b.Fare,
-                DistanceKm = here is { } h ? GeoMath.DistanceKm(h.Lat, h.Lon, b.PickupLat, b.PickupLng) : -1,
+                BookingId = x.b.BookingId,
+                PassengerName = x.b.PassengerName,
+                PassengerNim = x.b.PassengerNim,
+                Pickup = x.b.PickupAddress,
+                Lat = x.Rough.Lat,
+                Lon = x.Rough.Lon,
+                Faculty = x.b.Faculty,
+                Departure = x.b.Departure,
+                Seats = x.b.Seats,
+                Fare = x.b.Fare,
+                DistanceKm = here is { } h ? GeoMath.DistanceKm(h.Lat, h.Lon, x.Rough.Lat, x.Rough.Lon) : -1,
             });
 
         return here is null

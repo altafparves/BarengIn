@@ -50,8 +50,12 @@ public class DemandTests
         Assert.Equal(110.3775, GeoMath.PixelXToLon(GeoMath.LonToPixelX(110.3775, 15), 15), 6);
         Assert.Equal(-7.7702, GeoMath.PixelYToLat(GeoMath.LatToPixelY(-7.7702, 15), 15), 6);
 
-        Assert.Equal("350 m", GeoMath.DistanceText(0.34));
-        Assert.Equal("2.5 km", GeoMath.DistanceText(2.46));
+        Assert.Equal("under 1 km", GeoMath.DistanceText(0.34));
+        Assert.Equal("about 1 km", GeoMath.DistanceText(0.9));
+        var rough = GeoMath.RoughArea(-7.76043, 110.37114);
+        Assert.Equal(GeoMath.RoughArea(-7.7601, 110.3709), rough); // nearby points share one area
+        Assert.True(GeoMath.DistanceKm(-7.76043, 110.37114, rough.Lat, rough.Lon) < 0.4);
+        Assert.Equal("about 2 km", GeoMath.DistanceText(2.46));
 
         // Points far apart need a lower zoom than points close together.
         int near = GeoMath.FitZoom(new[] { (-7.7604, 110.3711), (ft.Lat, ft.Lon) }, 500, 400);

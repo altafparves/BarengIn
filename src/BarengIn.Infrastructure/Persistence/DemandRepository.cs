@@ -100,6 +100,7 @@ public sealed class DemandRepository
     public int CreateBooking(string passengerNim, string pickupAddress, string facultyName, DateTime departure, int seats, decimal fare)
     {
         var (lat, lng) = RouteApiService.ResolveAreaCoordinates(pickupAddress);
+        (lat, lng) = GeoMath.RoughArea(lat, lng);
         using var conn = Open();
         using var tx = conn.BeginTransaction();
         if (UserId(conn, tx, passengerNim) is not int uid)
@@ -343,6 +344,7 @@ public sealed class DemandRepository
     public bool SetDriverLocation(string driverNim, string area, bool isOnline = true)
     {
         var (lat, lng) = RouteApiService.ResolveAreaCoordinates(area);
+        (lat, lng) = GeoMath.RoughArea(lat, lng);
         using var conn = Open();
         if (UserId(conn, null, driverNim) is not int uid)
         {

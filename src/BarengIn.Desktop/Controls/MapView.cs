@@ -63,6 +63,9 @@ public sealed class MapView : Control
     private static readonly IPen RadiusPen = new Pen(new SolidColorBrush(Color.Parse("#228B5E"), 0.55), 1.5, new DashStyle(new double[] { 4, 3 }, 0));
     private static readonly IPen RoutePen = new Pen(new SolidColorBrush(Color.Parse("#14573B"), 0.8), 3, new DashStyle(new double[] { 2, 2 }, 0), PenLineCap.Round);
     private static readonly IPen WhitePen = new Pen(Brushes.White, 2.5);
+    private static readonly IBrush AreaDriverFill = new SolidColorBrush(Color.Parse("#14573B"), 0.14);
+    private static readonly IBrush AreaRiderFill = new SolidColorBrush(Color.Parse("#C77700"), 0.14);
+    private static readonly IPen AreaPen = new Pen(new SolidColorBrush(Color.Parse("#14573B"), 0.35), 1, new DashStyle(new double[] { 3, 3 }, 0));
     private static readonly Typeface Font = new("Inter");
     private static readonly Typeface BoldFont = new("Inter", FontStyle.Normal, FontWeight.Bold);
 
@@ -179,6 +182,15 @@ public sealed class MapView : Control
                 MapMarkerKind.Destination => 1,
                 _ => 2,
             }).ToList();
+            // Other people are shown as a rough area (about 550 m across), never an exact spot.
+            double areaMetersPerPixel = 156543.03392 * Math.Cos(GeoMath.PixelYToLat(cy, zoom) * Math.PI / 180) / Math.Pow(2, zoom);
+            double areaRadius = Math.Max(16, 280 / areaMetersPerPixel);
+            foreach (var m in ordered.Where(m => m.Kind is MapMarkerKind.Driver or MapMarkerKind.Rider))
+            {
+                var fill = m.Kind == MapMarkerKind.Driver ? AreaDriverFill : AreaRiderFill;
+                context.DrawEllipse(fill, AreaPen, ToScreen(m.Lat, m.Lon), areaRadius, areaRadius);
+            }
+
             foreach (var m in ordered)
             {
                 DrawMarker(context, m, ToScreen(m.Lat, m.Lon));
