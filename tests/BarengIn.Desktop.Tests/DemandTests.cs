@@ -194,6 +194,53 @@ public class DemandTests
         Assert.InRange(map.LastZoom, 12, 16);
     }
 
+    [AvaloniaFact]
+    public void MapView_CanBeDraggedZoomedAndResized()
+    {
+        var window = new Window { Width = 400, Height = 800 };
+        var map = new MapView
+        {
+            Height = 320,
+            Markers = new[] { new MapMarker(-7.7604, 110.3711, MapMarkerKind.Me, "You", "Pogung") },
+        };
+        window.Content = new StackPanel { Children = { map } };
+        window.Show();
+        window.CaptureRenderedFrame();
+        int fitted = map.LastZoom;
+        Assert.False(map.IsMovedByUser);
+
+        // Drag with the mouse.
+        window.MouseDown(new Avalonia.Point(150, 150), Avalonia.Input.MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(110, 190));
+        window.MouseUp(new Avalonia.Point(110, 190), Avalonia.Input.MouseButton.Left);
+        Assert.Equal(new Avalonia.Point(40, -40), map.Pan);
+
+        // Zoom in with the wheel and the + button, out with -; pan scales with zoom.
+        window.MouseWheel(new Avalonia.Point(150, 150), new Avalonia.Vector(0, 1));
+        window.CaptureRenderedFrame();
+        Assert.Equal(fitted + 1, map.LastZoom);
+        Assert.Equal(new Avalonia.Point(80, -80), map.Pan);
+        map.ZoomOut();
+        window.CaptureRenderedFrame();
+        Assert.Equal(fitted, map.LastZoom);
+
+        // Drag the grip at the bottom to make it taller, within limits.
+        double bottom = map.Bounds.Height - 6;
+        window.MouseDown(new Avalonia.Point(200, bottom), Avalonia.Input.MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(200, bottom + 150));
+        window.MouseUp(new Avalonia.Point(200, bottom + 150), Avalonia.Input.MouseButton.Left);
+        Assert.Equal(470, map.Height);
+        map.ResizeTo(5000);
+        Assert.Equal(MapView.MaxMapHeight, map.Height);
+
+        // New results frame the markers again.
+        map.Markers = new[] { new MapMarker(-7.7653, 110.3725, MapMarkerKind.Me, "You") };
+        Assert.False(map.IsMovedByUser);
+        map.PanBy(10, 10);
+        map.ResetView();
+        Assert.False(map.IsMovedByUser);
+    }
+
     [Fact]
     public void DemandRepository_BookAcceptAndPositions_Live()
     {

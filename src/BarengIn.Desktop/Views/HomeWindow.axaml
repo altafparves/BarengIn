@@ -209,10 +209,10 @@
                         <StackPanel Spacing="2">
                             <TextBlock Text="Nearby drivers" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                             <TextBlock x:Name="lblProximity" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                                       Text="Enter your pickup on the Ride tab and press Find rides to see drivers near you." />
+                                       Text="Enter your pickup on the Ride tab and press Find rides to see drivers near you. Drag the map to move it, use + and - to zoom, and pull the bar at the bottom to make it bigger." />
                         </StackPanel>
-                        <Border Classes="card" Padding="0" ClipToBounds="True" CornerRadius="16" Height="320">
-                            <c:MapView x:Name="mapView" />
+                        <Border Classes="card" Padding="0" ClipToBounds="True" CornerRadius="16">
+                            <c:MapView x:Name="mapView" Height="320" />
                         </Border>
                         <ListBox x:Name="lvNearby" Classes="cards" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>

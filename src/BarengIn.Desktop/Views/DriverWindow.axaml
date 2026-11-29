@@ -310,10 +310,10 @@
                     <StackPanel Spacing="2">
                         <TextBlock Text="Riders near you" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                         <TextBlock x:Name="lblMapHint" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                                   Text="Riders waiting for a ride (orange) and where you are (green)." />
+                                   Text="Riders waiting for a ride (orange) and where you are (green). Drag to move, + and - to zoom." />
                     </StackPanel>
                     <Border Grid.Row="2" Classes="card" Padding="0" ClipToBounds="True" CornerRadius="16">
-                        <c:MapView x:Name="mapDriver" MinHeight="260" />
+                        <c:MapView x:Name="mapDriver" MinHeight="260" Resizable="False" />
                     </Border>
                 </Grid>
             </TabItem>

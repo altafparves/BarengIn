@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -24,6 +25,7 @@ public sealed record MapMarker(double Lat, double Lon, MapMarkerKind Kind, strin
 /// A small map that frames a set of markers. It draws OpenStreetMap tiles when the internet is reachable
 /// (cached on disk) and otherwise a light schematic of the area around UGM with labelled landmarks,
 /// so the screen never shows a blank box during a demo.
+/// Drag to move around, scroll or use the + and - buttons to zoom, and drag the bar at the bottom to make it taller.
 /// </summary>
 public sealed class MapView : Control
 {
@@ -33,6 +35,21 @@ public sealed class MapView : Control
     /// <summary>Radius in km of the "nearby" circle drawn around the Me marker (0 hides it).</summary>
     public static readonly StyledProperty<double> RadiusKmProperty =
         AvaloniaProperty.Register<MapView, double>(nameof(RadiusKm));
+
+    /// <summary>Shows the grip at the bottom that lets people drag the map taller or shorter.</summary>
+    public static readonly StyledProperty<bool> ResizableProperty =
+        AvaloniaProperty.Register<MapView, bool>(nameof(Resizable), true);
+
+    public const double MinMapHeight = 200;
+    public const double MaxMapHeight = 720;
+    private const double ButtonSize = 32;
+    private const double GripHeight = 18;
+
+    private double panX, panY;
+    private int zoomOffset;
+    private Point? dragFrom;
+    private double? resizeFromHeight;
+    private Point resizeFromPoint;
 
     /// <summary>Turned off by the headless test host, which has no network.</summary>
     public static bool TilesEnabled { get; set; } = true;
@@ -77,12 +94,179 @@ public sealed class MapView : Control
 
     static MapView()
     {
-        AffectsRender<MapView>(MarkersProperty, RadiusKmProperty);
+        AffectsRender<MapView>(MarkersProperty, RadiusKmProperty, ResizableProperty);
     }
 
     public MapView()
     {
         ClipToBounds = true;
+        Focusable = true;
+        Cursor = new Cursor(StandardCursorType.SizeAll);
+    }
+
+    public bool Resizable
+    {
+        get => GetValue(ResizableProperty);
+        set => SetValue(ResizableProperty, value);
+    }
+
+    /// <summary>How far the view has been dragged from the framed position, in screen pixels.</summary>
+    public Point Pan => new(panX, panY);
+
+    /// <summary>Zoom steps added by the user on top of the zoom that frames the markers.</summary>
+    public int ZoomOffset => zoomOffset;
+
+    public bool IsMovedByUser => panX != 0 || panY != 0 || zoomOffset != 0;
+
+    public void PanBy(double dx, double dy)
+    {
+        panX -= dx;
+        panY -= dy;
+        InvalidateVisual();
+    }
+
+    public void ZoomIn() => ZoomBy(1);
+
+    public void ZoomOut() => ZoomBy(-1);
+
+    private void ZoomBy(int steps)
+    {
+        if (LastZoom == 0)
+        {
+            return; // not drawn yet
+        }
+
+        int baseZoom = LastZoom - zoomOffset;
+        int target = Math.Clamp(LastZoom + steps, 11, 18);
+        int applied = target - LastZoom;
+        if (applied == 0)
+        {
+            return;
+        }
+
+        // Keep the same spot in the middle: pixel offsets double per zoom step.
+        double factor = Math.Pow(2, applied);
+        panX *= factor;
+        panY *= factor;
+        zoomOffset = target - baseZoom;
+        LastZoom = target;
+        InvalidateVisual();
+    }
+
+    /// <summary>Back to the view that frames every marker.</summary>
+    public void ResetView()
+    {
+        panX = panY = 0;
+        zoomOffset = 0;
+        InvalidateVisual();
+    }
+
+    /// <summary>Sets the map's height within the allowed range (what the bottom grip does).</summary>
+    public void ResizeTo(double height)
+    {
+        Height = Math.Clamp(height, MinMapHeight, MaxMapHeight);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == MarkersProperty)
+        {
+            // New results: frame them again.
+            panX = panY = 0;
+            zoomOffset = 0;
+        }
+    }
+
+    private Rect ZoomInButton => new(Bounds.Width - ButtonSize - 10, 10, ButtonSize, ButtonSize);
+    private Rect ZoomOutButton => new(Bounds.Width - ButtonSize - 10, 10 + ButtonSize, ButtonSize, ButtonSize);
+    private Rect RecenterButton => new(Bounds.Width - ButtonSize - 10, 18 + ButtonSize * 2, ButtonSize, ButtonSize);
+    private Rect GripArea => new(0, Bounds.Height - GripHeight, Bounds.Width, GripHeight);
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        Point p = e.GetPosition(this);
+        if (ZoomInButton.Contains(p))
+        {
+            ZoomIn();
+        }
+        else if (ZoomOutButton.Contains(p))
+        {
+            ZoomOut();
+        }
+        else if (IsMovedByUser && RecenterButton.Contains(p))
+        {
+            ResetView();
+        }
+        else if (Resizable && GripArea.Contains(p))
+        {
+            resizeFromHeight = Bounds.Height;
+            resizeFromPoint = e.GetPosition(null);
+            e.Pointer.Capture(this);
+        }
+        else
+        {
+            dragFrom = p;
+            e.Pointer.Capture(this);
+        }
+
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (resizeFromHeight is { } startHeight)
+        {
+            ResizeTo(startHeight + e.GetPosition(null).Y - resizeFromPoint.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (dragFrom is { } from)
+        {
+            Point p = e.GetPosition(this);
+            PanBy(p.X - from.X, p.Y - from.Y);
+            dragFrom = p;
+            e.Handled = true;
+            return;
+        }
+
+        Point at = e.GetPosition(this);
+        Cursor = new Cursor(Resizable && GripArea.Contains(at) ? StandardCursorType.SizeNorthSouth
+            : ZoomInButton.Contains(at) || ZoomOutButton.Contains(at) || (IsMovedByUser && RecenterButton.Contains(at)) ? StandardCursorType.Hand
+            : StandardCursorType.SizeAll);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        dragFrom = null;
+        resizeFromHeight = null;
+        e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        dragFrom = null;
+        resizeFromHeight = null;
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (e.Delta.Y > 0)
+        {
+            ZoomIn();
+        }
+        else if (e.Delta.Y < 0)
+        {
+            ZoomOut();
+        }
+
+        e.Handled = true;
     }
 
     public IReadOnlyList<MapMarker>? Markers
@@ -132,7 +316,8 @@ public sealed class MapView : Control
             framing.Add((me.Lat - 0.006, me.Lon - 0.006));
         }
 
-        int zoom = framing.Count == 0 ? 15 : GeoMath.FitZoom(framing, w, h, minZoom: 12, maxZoom: 16, padding: 60);
+        int fitZoom = framing.Count == 0 ? 15 : GeoMath.FitZoom(framing, w, h, minZoom: 12, maxZoom: 16, padding: 60);
+        int zoom = Math.Clamp(fitZoom + zoomOffset, 11, 18);
         LastZoom = zoom;
         double cx, cy;
         if (framing.Count == 0)
@@ -145,6 +330,9 @@ public sealed class MapView : Control
             cx = (framing.Min(p => GeoMath.LonToPixelX(p.Lon, zoom)) + framing.Max(p => GeoMath.LonToPixelX(p.Lon, zoom))) / 2;
             cy = (framing.Min(p => GeoMath.LatToPixelY(p.Lat, zoom)) + framing.Max(p => GeoMath.LatToPixelY(p.Lat, zoom))) / 2;
         }
+
+        cx += panX;
+        cy += panY;
 
         double originX = cx - w / 2, originY = cy - h / 2;
         Point ToScreen(double lat, double lon) =>
@@ -212,6 +400,39 @@ public sealed class MapView : Control
             var box = new Rect(w - ft.Width - 12, h - ft.Height - 6, ft.Width + 8, ft.Height + 2);
             context.FillRectangle(new SolidColorBrush(Colors.White, 0.8), box);
             context.DrawText(ft, new Point(box.X + 4, box.Y + 1));
+
+            DrawControls(context, w, h);
+        }
+    }
+
+    private static readonly IPen ControlPen = new Pen(new SolidColorBrush(Color.Parse("#D3DDD6")), 1);
+    private static readonly IPen GlyphPen = new Pen(new SolidColorBrush(Color.Parse("#1D352B")), 2, lineCap: PenLineCap.Round);
+    private static readonly IPen GripPen = new Pen(new SolidColorBrush(Color.Parse("#6B7D73")), 2.5, lineCap: PenLineCap.Round);
+
+    /// <summary>Zoom buttons, a recenter button once the view has moved, and the resize grip.</summary>
+    private void DrawControls(DrawingContext context, double w, double h)
+    {
+        var zin = ZoomInButton;
+        var zout = ZoomOutButton;
+        context.DrawRectangle(White, ControlPen, new Rect(zin.X, zin.Y, zin.Width, zin.Height * 2), 8, 8);
+        context.DrawLine(ControlPen, new Point(zin.X + 6, zin.Bottom), new Point(zin.Right - 6, zin.Bottom));
+        context.DrawLine(GlyphPen, new Point(zin.Center.X - 6, zin.Center.Y), new Point(zin.Center.X + 6, zin.Center.Y));
+        context.DrawLine(GlyphPen, new Point(zin.Center.X, zin.Center.Y - 6), new Point(zin.Center.X, zin.Center.Y + 6));
+        context.DrawLine(GlyphPen, new Point(zout.Center.X - 6, zout.Center.Y), new Point(zout.Center.X + 6, zout.Center.Y));
+
+        if (IsMovedByUser)
+        {
+            var rc = RecenterButton;
+            context.DrawRectangle(White, ControlPen, rc, 8, 8);
+            context.DrawEllipse(null, GlyphPen, rc.Center, 6, 6);
+            context.DrawEllipse(Ink, null, rc.Center, 2, 2);
+        }
+
+        if (Resizable)
+        {
+            var grip = GripArea;
+            context.FillRectangle(new SolidColorBrush(Colors.White, 0.75), new Rect(w / 2 - 26, grip.Y + 4, 52, 10), 5);
+            context.DrawLine(GripPen, new Point(w / 2 - 14, grip.Y + 9), new Point(w / 2 + 14, grip.Y + 9));
         }
     }
 
@@ -321,15 +542,17 @@ public sealed class MapView : Control
             return false;
         }
 
-        int sw = (int)Math.Clamp(Math.Ceiling(w), 1, 640);
-        int sh = (int)Math.Clamp(Math.Ceiling(h), 1, 640);
-        double lat = GeoMath.PixelYToLat(cy, zoom);
-        double lon = GeoMath.PixelXToLon(cx, zoom);
+        // Snap the centre to a 64 px grid and ask for a bit extra, so dragging reuses the same image.
+        double scx = Math.Round(cx / 64) * 64, scy = Math.Round(cy / 64) * 64;
+        int sw = (int)Math.Clamp(Math.Ceiling(w) + 64, 1, 640);
+        int sh = (int)Math.Clamp(Math.Ceiling(h) + 64, 1, 640);
+        double lat = GeoMath.PixelYToLat(scy, zoom);
+        double lon = GeoMath.PixelXToLon(scx, zoom);
         string center = lat.ToString("0.000000", CultureInfo.InvariantCulture) + "," + lon.ToString("0.000000", CultureInfo.InvariantCulture);
         string cacheKey = $"g/{center}/{zoom}/{sw}x{sh}";
         if (Tiles.TryGetValue(cacheKey, out var bmp))
         {
-            context.DrawImage(bmp, new Rect(bmp.Size), new Rect(w / 2 - sw / 2.0, h / 2 - sh / 2.0, sw, sh));
+            context.DrawImage(bmp, new Rect(bmp.Size), new Rect(w / 2 + (scx - cx) - sw / 2.0, h / 2 + (scy - cy) - sh / 2.0, sw, sh));
             return true;
         }
 
