@@ -149,13 +149,13 @@ public static class AppSession
     {
         AdminUsers = new ObservableCollection<AdminUserItem>
         {
-            new AdminUserItem("24/520002/TK/59002", "Farhan", "Passenger", "Engineering (FT)", "ktm_farhan_pending.png", "Pending"),
-            new AdminUserItem("24/534012/KU/25019", "Sari Dewi", "Passenger", "Medicine", "ktm_sari_dewi.png", "Pending"),
-            new AdminUserItem("24/520194/TK/58901", "Fajar Nugroho", "Driver", "Engineering (FT)", "ktm_fajar.jpg", "Pending"),
-            new AdminUserItem("24/510001/TK/58001", "Satrio", "Driver", "Engineering (FT)", "ktm_satrio_ft.jpg", "Verified"),
-            new AdminUserItem("24/510002/EK/58002", "Nalen", "Driver", "Economics and Business (FEB)", "ktm_nalen_feb.jpg", "Verified"),
-            new AdminUserItem("24/520001/TK/59001", "Vino", "Passenger", "Engineering (FT)", "ktm_vino_ft.png", "Verified"),
-            new AdminUserItem("24/510003/KU/58003", "Raka Wijaya", "Driver", "Medicine", "ktm_raka.jpg", "Verified"),
+            new AdminUserItem("24/520002/TK/59002", "Farhan", "Passenger", "Engineering (FT)", "default_ektm_ugm.jpg", "Pending"),
+            new AdminUserItem("24/534012/KU/25019", "Sari Dewi", "Passenger", "Medicine", "default_ektm_ugm.jpg", "Pending"),
+            new AdminUserItem("24/520194/TK/58901", "Fajar Nugroho", "Driver", "Engineering (FT)", "default_ektm_ugm.jpg", "Pending"),
+            new AdminUserItem("24/510001/TK/58001", "Satrio", "Driver", "Engineering (FT)", "default_ektm_ugm.jpg", "Verified"),
+            new AdminUserItem("24/510002/EK/58002", "Nalen", "Driver", "Economics and Business (FEB)", "default_ektm_ugm.jpg", "Verified"),
+            new AdminUserItem("24/520001/TK/59001", "Vino", "Passenger", "Engineering (FT)", "default_ektm_ugm.jpg", "Verified"),
+            new AdminUserItem("24/510003/KU/58003", "Raka Wijaya", "Driver", "Medicine", "default_ektm_ugm.jpg", "Verified"),
         };
 
         Leaderboard = new ObservableCollection<LeaderboardItem>

@@ -82,10 +82,16 @@ public static class KtmStore
                     return ktmFile;
                 }
 
-                string inFolder = Path.Combine(folder, Path.GetFileName(ktmFile));
+                string fileName = Path.GetFileName(ktmFile);
+                string inFolder = Path.Combine(folder, fileName);
                 if (File.Exists(inFolder))
                 {
                     return inFolder;
+                }
+
+                if (fileName.Equals("default_ektm_ugm.jpg", StringComparison.OrdinalIgnoreCase))
+                {
+                    return EnsureDefaultKtmImage(folder);
                 }
             }
 
@@ -108,5 +114,40 @@ public static class KtmStore
         }
 
         return null;
+    }
+
+    private static string? EnsureDefaultKtmImage(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            string dest = Path.Combine(folder, "default_ektm_ugm.jpg");
+            if (File.Exists(dest))
+            {
+                return dest;
+            }
+
+            var asm = typeof(KtmStore).Assembly;
+            string? resName = asm.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith("default_ektm_ugm.jpg", StringComparison.OrdinalIgnoreCase));
+            if (resName is null)
+            {
+                return null;
+            }
+
+            using Stream? stream = asm.GetManifestResourceStream(resName);
+            if (stream is null)
+            {
+                return null;
+            }
+
+            using var fs = File.Create(dest);
+            stream.CopyTo(fs);
+            return dest;
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

@@ -404,7 +404,7 @@ public sealed class UserRepository
                         WHERE kv.user_id = u.user_id
                         ORDER BY kv.submitted_at DESC, kv.verification_id DESC
                         LIMIT 1),
-                       'ktm_upload.jpg')
+                       'default_ektm_ugm.jpg')
             FROM users u
             LEFT JOIN faculty f ON f.faculty_id = u.faculty_id
             ORDER BY

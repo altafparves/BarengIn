@@ -125,25 +125,28 @@ VALUES
 ON CONFLICT (user_id) DO UPDATE SET
     home_address = EXCLUDED.home_address;
 
--- Seed KTM verification queue rows
-DELETE FROM ktm_verification
-WHERE user_id IN (
-    SELECT user_id FROM users WHERE ktm_number IN (
-        '24/510001/TK/58001', '24/510002/EK/58002',
-        '24/520001/TK/59001', '24/520002/TK/59002'
-    )
-);
+-- Seed KTM verification queue rows for every account in the database
+DELETE FROM ktm_verification;
 
 INSERT INTO ktm_verification (user_id, ktm_image_url, status, verified_by_admin_id, submitted_at, verified_at)
-VALUES
-    ((SELECT user_id FROM users WHERE ktm_number = '24/510001/TK/58001'), 'ktm_satrio_ft.jpg', 'approved',
-     (SELECT user_id FROM users WHERE ktm_number = 'ADMIN/01'), now() - interval '5 days', now() - interval '4 days'),
-    ((SELECT user_id FROM users WHERE ktm_number = '24/510002/EK/58002'), 'ktm_nalen_feb.jpg', 'approved',
-     (SELECT user_id FROM users WHERE ktm_number = 'ADMIN/01'), now() - interval '4 days', now() - interval '3 days'),
-    ((SELECT user_id FROM users WHERE ktm_number = '24/520001/TK/59001'), 'ktm_vino_ft.png', 'approved',
-     (SELECT user_id FROM users WHERE ktm_number = 'ADMIN/01'), now() - interval '3 days', now() - interval '2 days'),
-    ((SELECT user_id FROM users WHERE ktm_number = '24/520002/TK/59002'), 'ktm_farhan_pending.png', 'pending',
-     NULL, now() - interval '30 minutes', NULL);
+SELECT
+    u.user_id,
+    'default_ektm_ugm.jpg',
+    CASE
+        WHEN u.verification_status = 'verified' THEN 'approved'::ktm_status_type
+        WHEN u.verification_status = 'rejected' THEN 'rejected'::ktm_status_type
+        ELSE 'pending'::ktm_status_type
+    END,
+    CASE
+        WHEN u.verification_status = 'verified' THEN (SELECT user_id FROM users WHERE ktm_number = 'ADMIN/01' LIMIT 1)
+        ELSE NULL
+    END,
+    now() - interval '3 days',
+    CASE
+        WHEN u.verification_status = 'verified' THEN now() - interval '2 days'
+        ELSE NULL
+    END
+FROM users u;
 
 -- ----------------------------------------------------------------
 -- 4. SCHEDULED RIDES, INCOMING REQUESTS & CO2 LOGS
