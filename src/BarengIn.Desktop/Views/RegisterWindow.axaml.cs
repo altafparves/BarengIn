@@ -74,6 +74,11 @@ public partial class RegisterWindow : Window
                 return;
             }
         }
+        catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+        {
+            await MessageBox.Show(this, "An account with this NIM, email or phone number already exists. Log in instead, or use different details.");
+            return;
+        }
         catch (Exception ex)
         {
             await MessageBox.Show(this, "Database error: " + ex.Message);

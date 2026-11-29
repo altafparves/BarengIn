@@ -245,7 +245,7 @@ public class ScreenBehaviorTests
             Assert.True(users.Register("Rani Live", $"up1.{suffix}@ugm.ac.id", $"082{suffix}", "pw123", pax1Nim, "MIPA", "Passenger"));
             Assert.True(users.Register("Budi Live", $"up2.{suffix}@ugm.ac.id", $"083{suffix}", "pw123", pax2Nim, "Medicine", "Passenger"));
 
-            int rideId = rides.InsertRide(driverNim, "Seturan", "Engineering (FT)", DateTime.Today.AddHours(8), 1, 5000m);
+            int rideId = rides.InsertRide(driverNim, "Seturan", "Engineering (FT)", DateTime.Today.AddDays(1).AddHours(8), 1, 5000m);
             Assert.True(rideId > 0);
             int req1Id = rides.InsertRequest(rideId, pax1Nim, "Jakal Km 5");
             int req2Id = rides.InsertRequest(rideId, pax2Nim, "Condongcatur");

@@ -668,7 +668,7 @@ public partial class HomeWindow : Window
         {
             try
             {
-                var dbRides = AppDb.Rides.FindRidesWithOriginAndProfile(faculty, origin)
+                var dbRides = AppDb.Rides.FindRidesWithOriginAndProfile(faculty, origin, AppSession.Nim)
                     .Select(r => new RideRow(
                         r.DriverName,
                         r.Faculty,
@@ -782,7 +782,7 @@ public partial class HomeWindow : Window
             {
                 if (AppDb.Rides.InsertRequest(ride.RideId, AppSession.Nim, pickup) <= 0)
                 {
-                    await MessageBox.Show(this, "Could not send the request. The driver may have already left, or this is your own trip. Search again to see open rides.");
+                    await MessageBox.Show(this, "Could not send the request. The trip may have already left or filled up, or the driver declined you earlier. Search again to see open rides.");
                     return;
                 }
             }
