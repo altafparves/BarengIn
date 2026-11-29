@@ -306,6 +306,13 @@ public sealed class RouteApiService : IDisposable
         }
     }
 
+    /// <summary>Curated pickup areas around UGM, used as labelled landmarks on the offline map.</summary>
+    public static IReadOnlyList<PlaceSuggestion> Landmarks => CuratedPlaces;
+
+    /// <summary>Coordinates of a pickup area, or Jakal Km 5 when the area is unknown.</summary>
+    public static (double Lat, double Lon) ResolveAreaCoordinates(string? area) =>
+        TryGetKnownAreaCoordinates(area, out var coords) ? coords : (-7.7523, 110.3812);
+
     public static bool TryGetKnownAreaCoordinates(string? pickupArea, out (double Lat, double Lon) coords)
     {
         coords = default;

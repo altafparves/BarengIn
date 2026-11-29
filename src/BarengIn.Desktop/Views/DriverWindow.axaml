@@ -2,42 +2,317 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:BarengIn.Desktop.Models"
         xmlns:s="using:BarengIn.Infrastructure.Services"
+        xmlns:c="using:BarengIn.Desktop.Controls"
         x:Class="BarengIn.Desktop.Views.DriverWindow"
         Title="BarengIn - Driver"
-        Width="1160" Height="740"
-        MinWidth="860" MinHeight="600"
+        Width="400" Height="820"
+        MinWidth="360" MinHeight="640"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
         Background="#F4F8F6">
 
+    <!-- Phone-width layout: header, one screen per tab, bottom tab bar (Trips, Bookings, Map, Vehicle). -->
     <Grid RowDefinitions="Auto,*">
-        <!-- Header -->
-        <Border Grid.Row="0" Classes="appHeader">
-            <Grid ColumnDefinitions="Auto,12,*,Auto">
-                <Border Classes="logo">
-                    <TextBlock Text="B" FontWeight="Bold" FontSize="18" Foreground="White"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                    <TextBlock x:Name="lblWelcome" FontSize="17" FontWeight="Bold" Foreground="#14573B" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"
-                               Text="Publish your campus commute &amp; approve fellow verified UGM riders." />
-                </StackPanel>
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button x:Name="btnProfile" Classes="secondary" Content="Profile" Width="84" Height="34" Click="btnProfile_Click" />
-                    <Button x:Name="btnLogout" Classes="secondary" Content="Logout" Width="84" Height="34" Click="btnLogout_Click" />
-                </StackPanel>
-            </Grid>
-        </Border>
+        <Grid Grid.Row="0" Margin="16,14,16,8" ColumnDefinitions="*,8,Auto">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock x:Name="lblWelcome" Classes="screenTitle" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" FontSize="12.5" Text="Your trips and riders for today" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button x:Name="btnProfile" Classes="secondary" Content="Profile" Height="34" Click="btnProfile_Click" />
+                <Button x:Name="btnLogout" Classes="secondary" Content="Log out" Height="34" Click="btnLogout_Click" />
+            </StackPanel>
+        </Grid>
 
-        <Grid Grid.Row="1" Margin="20,16,20,18" ColumnDefinitions="320,16,*">
-            <!-- Post a trip -->
-            <Border Grid.Column="0" Classes="card" Padding="14,8,14,14">
-                <TabControl x:Name="tabDriver" Classes="main" Padding="0,10,0,0">
-                <TabItem x:Name="tabPost" Header="Post a trip">
+        <TabControl x:Name="tabDriver" Grid.Row="1" Classes="mobile">
+            <!-- TRIPS: posted trips (Start / Complete) and riders asking to join -->
+            <TabItem x:Name="tabTrips" Classes="nav">
+                <TabItem.Header>
+                    <StackPanel Classes="navHeader">
+                        <PathIcon Data="{StaticResource IconTrip}" />
+                        <TextBlock Text="Trips" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="12" Margin="4,0">
+                    <StackPanel Spacing="12" Margin="16,4,16,16">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Your trips" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                                <TextBlock x:Name="lblSeatSummary" Classes="muted" FontSize="12" />
+                            </StackPanel>
+                            <Button x:Name="btnNewTrip" Grid.Column="1" Classes="primary" Height="38" Click="btnNewTrip_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource IconPlus}" Width="14" Height="14" Foreground="White" />
+                                    <TextBlock Text="Post trip" Foreground="White" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <Panel>
+                            <ListBox x:Name="lvTrips" Classes="cards" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="m:TripRow">
+                                        <Border Classes="itemCard" Padding="14,12">
+                                            <StackPanel Spacing="10">
+                                                <Grid ColumnDefinitions="*,8,Auto">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Pickup}" FontWeight="Bold" FontSize="16" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                   Text="{Binding Faculty, StringFormat='to {0}'}" />
+                                                    </StackPanel>
+                                                    <Border Grid.Column="2" Classes="status" Classes.pending="{Binding IsOngoing}" VerticalAlignment="Top">
+                                                        <TextBlock Text="{Binding StatusText}" />
+                                                    </Border>
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,*,*">
+                                                    <StackPanel>
+                                                        <TextBlock Classes="caps" Text="DEPARTS" />
+                                                        <TextBlock Text="{Binding Departs}" FontWeight="Bold" FontSize="18" Foreground="#14573B" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Classes="caps" Text="SEATS LEFT" />
+                                                        <TextBlock Text="{Binding Seats}" FontWeight="Bold" FontSize="18" Foreground="#1D352B" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Classes="caps" Text="PER SEAT" />
+                                                        <TextBlock Text="{Binding Cost}" FontWeight="Bold" FontSize="18" Foreground="#14573B" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <Panel>
+                                                    <Button Classes="primary" Content="Start trip" Height="44" HorizontalAlignment="Stretch"
+                                                            IsVisible="{Binding CanStart}" Click="btnStartTrip_Click" />
+                                                    <Button Classes="primary" Content="Complete trip" Height="44" HorizontalAlignment="Stretch"
+                                                            IsVisible="{Binding CanComplete}" Click="btnCompleteTrip_Click" />
+                                                </Panel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <Border x:Name="lblNoTrips" Classes="mcard" IsVisible="False">
+                                <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                                           Text="No trip posted yet. Press Post trip to share your commute." />
+                            </Border>
+                        </Panel>
 
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Text="Ride requests" FontSize="17" FontWeight="Bold" Foreground="#1D352B" VerticalAlignment="Center" />
+                                <Border Classes="status pending">
+                                    <TextBlock x:Name="lblPendingCount" Text="0 pending" />
+                                </Border>
+                            </StackPanel>
+                            <Button x:Name="btnRefresh" Grid.Column="1" Classes="secondary" Content="Refresh"
+                                    Height="34" VerticalAlignment="Center" Click="btnRefresh_Click" />
+                        </Grid>
+                        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,-6,0,0"
+                                   Text="Check each rider's profile before approving." />
+                        <Panel>
+                            <ListBox x:Name="lvRequests" Classes="cards" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="m:RequestItem">
+                                        <Border Classes="itemCard" Padding="14,12">
+                                            <StackPanel Spacing="10">
+                                                <Grid ColumnDefinitions="Auto,12,*,8,Auto">
+                                                    <Border Classes="avatar" Width="40" Height="40" CornerRadius="20" VerticalAlignment="Top">
+                                                        <TextBlock Text="{Binding Initials}" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="2" Spacing="3">
+                                                        <TextBlock Text="{Binding Passenger}" FontWeight="Bold" FontSize="15" Foreground="#1D352B" />
+                                                        <TextBlock Text="{Binding PickupLine}" Foreground="#14573B" FontWeight="Medium" FontSize="12.5" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding HobbiesText}" IsVisible="{Binding HasHobbies}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding BioText}" IsVisible="{Binding HasBio}" Classes="muted" FontSize="12" FontStyle="Italic" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <Border Grid.Column="4" Classes="status" VerticalAlignment="Top"
+                                                            Classes.rejected="{Binding !IsApproved}"
+                                                            IsVisible="{Binding !IsPending}">
+                                                        <TextBlock Text="{Binding Status}" />
+                                                    </Border>
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,10,*" IsVisible="{Binding IsPending}">
+                                                    <Button Classes="danger" Content="Reject" Height="42" HorizontalAlignment="Stretch"
+                                                            Click="btnReject_Click" />
+                                                    <Button Grid.Column="2" Classes="primary" Content="Approve" Height="42" HorizontalAlignment="Stretch"
+                                                            Click="btnApprove_Click" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <Border x:Name="lblNoRequests" Classes="mcard" IsVisible="False">
+                                <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                                           Text="No ride requests yet. Riders who pick your trip show up here." />
+                            </Border>
+                        </Panel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- BOOKINGS: riders asking for a ride right now -->
+            <TabItem x:Name="tabBookings" Classes="nav">
+                <TabItem.Header>
+                    <StackPanel Classes="navHeader">
+                        <Panel HorizontalAlignment="Center">
+                            <PathIcon Data="{StaticResource IconInbox}" />
+                            <Border x:Name="bdrBookingsBadge" Classes="navBadge" IsVisible="False">
+                                <TextBlock x:Name="bdrBookingsBadgeText" />
+                            </Border>
+                        </Panel>
+                        <TextBlock Text="Bookings" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12" Margin="16,4,16,16">
+                        <Border Classes="hero">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="lblOnlineStatus" Foreground="White" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+                                <TextBox x:Name="tbDriverArea" PlaceholderText="Where are you now? e.g. Pogung, Jakal Km 5" />
+                                <Grid ColumnDefinitions="*,10,*">
+                                    <Button x:Name="btnGoOnline" Classes="secondary" Content="Go online here" Height="40" HorizontalAlignment="Stretch" Click="btnGoOnline_Click" />
+                                    <Button x:Name="btnGoOffline" Grid.Column="2" Classes="danger" Content="Go offline" Height="40" HorizontalAlignment="Stretch" Click="btnGoOffline_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock x:Name="lblDemand" FontWeight="Bold" FontSize="16" Foreground="#1D352B" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button x:Name="btnRefreshBookings" Grid.Column="1" Classes="secondary" Content="Refresh"
+                                    Height="34" VerticalAlignment="Center" Click="btnRefreshBookings_Click" />
+                        </Grid>
+                        <Panel>
+                            <ListBox x:Name="lvBookings" Classes="cards" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="m:BookingItem">
+                                                <Border Classes="itemCard" Padding="14,12">
+                                                    <StackPanel Spacing="10">
+                                                        <Grid ColumnDefinitions="Auto,12,*">
+                                                            <Border Classes="avatar" Width="40" Height="40" CornerRadius="20">
+                                                                <TextBlock Text="{Binding Initials}" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding PassengerName}" FontWeight="Bold" FontSize="15" Foreground="#1D352B" />
+                                                                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap">
+                                                                    <Run Text="{Binding DepartsText}" />
+                                                                    <Run Text=" · " />
+                                                                    <Run Text="{Binding SeatsText}" />
+                                                                </TextBlock>
+                                                                <TextBlock Text="{Binding DistanceText}" FontWeight="SemiBold" FontSize="12.5" Foreground="#14573B" TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                        <Border Classes="soft" Padding="10,8">
+                                                            <TextBlock Text="{Binding RouteText}" Foreground="#14573B" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+                                                        </Border>
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Classes="caps" Text="OFFER" />
+                                                                <TextBlock Text="{Binding FareText}" FontWeight="Bold" FontSize="17" Foreground="#14573B" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Classes="primary" Content="Accept" Width="120" Height="42"
+                                                                    VerticalAlignment="Center" IsEnabled="{Binding CanAccept}"
+                                                                    Click="btnAcceptBooking_Click" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <Border x:Name="lblNoBookings" Classes="mcard" IsVisible="False">
+                                <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                                           Text="No riders are looking for a ride right now. New bookings show up here." />
+                            </Border>
+                        </Panel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- MAP: where you are and riders waiting -->
+            <TabItem x:Name="tabDriverMap" Classes="nav">
+                <TabItem.Header>
+                    <StackPanel Classes="navHeader">
+                        <PathIcon Data="{StaticResource IconMap}" />
+                        <TextBlock Text="Map" />
+                    </StackPanel>
+                </TabItem.Header>
+                <Grid RowDefinitions="Auto,8,*" Margin="16,4,16,16">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Riders near you" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                        <TextBlock x:Name="lblMapHint" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                   Text="Riders waiting for a ride (orange) and where you are (green)." />
+                    </StackPanel>
+                    <Border Grid.Row="2" Classes="card" Padding="0" ClipToBounds="True" CornerRadius="16">
+                        <c:MapView x:Name="mapDriver" MinHeight="260" />
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- VEHICLE -->
+            <TabItem x:Name="tabVehicle" Classes="nav">
+                <TabItem.Header>
+                    <StackPanel Classes="navHeader">
+                        <PathIcon Data="{StaticResource IconCar}" />
+                        <TextBlock Text="Vehicle" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12" Margin="16,4,16,16">
+                        <TextBlock Text="My vehicle" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                        <Border Classes="mcard">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                   Text="Riders see this on their trip card so they can spot your car at pickup." />
+
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Plate number" />
+                            <TextBox x:Name="tbPlate" PlaceholderText="e.g. AB 1234 XY" MaxLength="15"
+                                     TextChanged="VehicleField_Changed" />
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Make and model" />
+                            <TextBox x:Name="tbVehicleModel" PlaceholderText="e.g. Toyota Avanza" MaxLength="50"
+                                     TextChanged="VehicleField_Changed" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,10,*">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="fieldLabel" Text="Color" />
+                                <TextBox x:Name="tbVehicleColor" PlaceholderText="e.g. Silver" MaxLength="30"
+                                         TextChanged="VehicleField_Changed" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Classes="fieldLabel" Text="Passenger seats" />
+                                <NumericUpDown x:Name="nudCapacity" Minimum="1" Maximum="6" Value="4" FormatString="0"
+                                               HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Classes="soft">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="caps" Foreground="#14573B" Text="RIDERS WILL SEE" />
+                                <TextBlock x:Name="lblVehiclePreview" Foreground="#14573B" FontWeight="Medium"
+                                           TextWrapping="Wrap" FontSize="12.5" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="lblVehicleStatus" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
+
+                        <Button x:Name="btnSaveVehicle" Classes="primary" Content="Save vehicle"
+                                HorizontalAlignment="Stretch" Height="40" Click="btnSaveVehicle_Click" />
+                    </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- POST A TRIP: opened from the Trips tab, so it has no tab of its own -->
+            <TabItem x:Name="tabPost" Classes="nav" IsVisible="False" Header="Post a trip">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12" Margin="16,4,16,16">
+                        <Grid ColumnDefinitions="Auto,10,*">
+                            <Button x:Name="btnBackToTrips" Classes="secondary" Content="Back" Height="34" Click="btnBackToTrips_Click" />
+                            <TextBlock Grid.Column="2" Text="Post a trip" FontSize="17" FontWeight="Bold" Foreground="#1D352B" VerticalAlignment="Center" />
+                        </Grid>
+                        <Border Classes="mcard">
+                    <StackPanel Spacing="12">
                         <StackPanel>
                             <TextBlock Classes="fieldLabel" Text="Pickup area" />
                             <TextBox x:Name="tbOrigin"
@@ -85,6 +360,11 @@
                             </StackPanel>
                         </Grid>
 
+                        <CheckBox x:Name="chkFree" Content="Free ride (no charge for riders)"
+                                  IsCheckedChanged="chkFree_Changed" />
+
+                    </StackPanel>
+                        </Border>
                         <Border Classes="soft">
                             <StackPanel Spacing="4">
                                 <TextBlock Classes="caps" Foreground="#14573B" Text="ROUTE PREVIEW" />
@@ -101,165 +381,7 @@
                         </Grid>
                     </StackPanel>
                 </ScrollViewer>
-                </TabItem>
-
-                <TabItem x:Name="tabVehicle" Header="My vehicle">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="12" Margin="4,0">
-                        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                                   Text="Riders see this on their trip card so they can spot your car at pickup." />
-
-                        <StackPanel>
-                            <TextBlock Classes="fieldLabel" Text="Plate number" />
-                            <TextBox x:Name="tbPlate" PlaceholderText="e.g. AB 1234 XY" MaxLength="15"
-                                     TextChanged="VehicleField_Changed" />
-                        </StackPanel>
-
-                        <StackPanel>
-                            <TextBlock Classes="fieldLabel" Text="Make and model" />
-                            <TextBox x:Name="tbVehicleModel" PlaceholderText="e.g. Toyota Avanza" MaxLength="50"
-                                     TextChanged="VehicleField_Changed" />
-                        </StackPanel>
-
-                        <Grid ColumnDefinitions="*,10,*">
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Classes="fieldLabel" Text="Color" />
-                                <TextBox x:Name="tbVehicleColor" PlaceholderText="e.g. Silver" MaxLength="30"
-                                         TextChanged="VehicleField_Changed" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Classes="fieldLabel" Text="Passenger seats" />
-                                <NumericUpDown x:Name="nudCapacity" Minimum="1" Maximum="6" Value="4" FormatString="0"
-                                               HorizontalAlignment="Stretch" />
-                            </StackPanel>
-                        </Grid>
-
-                        <Border Classes="soft">
-                            <StackPanel Spacing="4">
-                                <TextBlock Classes="caps" Foreground="#14573B" Text="RIDERS WILL SEE" />
-                                <TextBlock x:Name="lblVehiclePreview" Foreground="#14573B" FontWeight="Medium"
-                                           TextWrapping="Wrap" FontSize="12.5" />
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock x:Name="lblVehicleStatus" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
-
-                        <Button x:Name="btnSaveVehicle" Classes="primary" Content="Save vehicle"
-                                HorizontalAlignment="Stretch" Height="40" Click="btnSaveVehicle_Click" />
-                    </StackPanel>
-                </ScrollViewer>
-                </TabItem>
-                </TabControl>
-            </Border>
-
-            <Grid Grid.Column="2" RowDefinitions="Auto,14,*">
-                <!-- Your trips -->
-                <Border Grid.Row="0" Classes="card" Padding="16,12">
-                    <Grid RowDefinitions="Auto,8,Auto">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="section" Text="Your posted trips" Margin="0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="lblSeatSummary" Grid.Column="1" Classes="muted" FontSize="12" VerticalAlignment="Center" />
-                        </Grid>
-                        <Panel Grid.Row="2">
-                            <ListBox x:Name="lvTrips" Classes="cards" MaxHeight="200">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="m:TripRow">
-                                        <Border Classes="itemCard" Padding="12,8">
-                                            <Grid ColumnDefinitions="*,14,Auto,14,Auto,14,Auto,14,Auto">
-                                                <StackPanel Spacing="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Pickup}" FontWeight="SemiBold" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis"
-                                                               Text="{Binding Faculty, StringFormat='to {0}'}" />
-                                                    <Border Classes="status" Classes.pending="{Binding IsOngoing}" Margin="0,2,0,0">
-                                                        <TextBlock Text="{Binding StatusText}" />
-                                                    </Border>
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center">
-                                                    <TextBlock Classes="caps" Text="DEPARTS" />
-                                                    <!-- A trip on another day shows "Sun 07:30"; wrap it onto two lines so the card keeps its width. -->
-                                                    <TextBlock Text="{Binding Departs}" FontWeight="Bold" FontSize="15" Foreground="#14573B"
-                                                               TextWrapping="Wrap" MaxWidth="56" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="4" Spacing="0" VerticalAlignment="Center">
-                                                    <TextBlock Classes="caps" Text="SEATS" />
-                                                    <TextBlock Text="{Binding Seats}" FontWeight="Bold" FontSize="15" Foreground="#1D352B" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="6" Spacing="0" VerticalAlignment="Center">
-                                                    <TextBlock Classes="caps" Text="PER SEAT" />
-                                                    <TextBlock Text="{Binding Cost}" FontWeight="Bold" FontSize="15" Foreground="#14573B" />
-                                                </StackPanel>
-                                                <Panel Grid.Column="8" VerticalAlignment="Center" MinWidth="118">
-                                                    <Button Classes="primary" Content="Start trip" Height="34" HorizontalAlignment="Stretch"
-                                                            IsVisible="{Binding CanStart}" Click="btnStartTrip_Click" />
-                                                    <Button Classes="primary" Content="Complete trip" Height="34" HorizontalAlignment="Stretch"
-                                                            IsVisible="{Binding CanComplete}" Click="btnCompleteTrip_Click" />
-                                                </Panel>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <TextBlock x:Name="lblNoTrips" IsVisible="False" Classes="muted" Margin="2,4"
-                                       Text="No trip posted yet. Fill in the form on the left and press Post trip." />
-                        </Panel>
-                    </Grid>
-                </Border>
-
-                <!-- Ride requests -->
-                <Border Grid.Row="2" Classes="card" Padding="16,12">
-                    <Grid RowDefinitions="Auto,10,*">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel VerticalAlignment="Center" Spacing="1">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <TextBlock Classes="section" Text="Ride requests" Margin="0" VerticalAlignment="Center" />
-                                    <Border Classes="status pending">
-                                        <TextBlock x:Name="lblPendingCount" Text="0 pending" />
-                                    </Border>
-                                </StackPanel>
-                                <TextBlock Classes="muted" FontSize="12" Text="Check each rider's profile before approving. Press Start trip when you leave, Complete trip at campus." TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Button x:Name="btnRefresh" Grid.Column="1" Classes="secondary" Content="Refresh"
-                                    Width="88" Height="34" VerticalAlignment="Center" Click="btnRefresh_Click" />
-                        </Grid>
-                        <Panel Grid.Row="2">
-                            <ListBox x:Name="lvRequests" Classes="cards">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="m:RequestItem">
-                                        <Border Classes="itemCard">
-                                            <Grid ColumnDefinitions="Auto,12,*,12,Auto">
-                                                <Border Classes="avatar" Width="40" Height="40" CornerRadius="20" VerticalAlignment="Top">
-                                                    <TextBlock Text="{Binding Initials}" />
-                                                </Border>
-                                                <StackPanel Grid.Column="2" Spacing="3">
-                                                    <TextBlock Text="{Binding Passenger}" FontWeight="Bold" FontSize="14.5" Foreground="#1D352B" />
-                                                    <TextBlock Text="{Binding PickupLine}" Foreground="#14573B" FontWeight="Medium" FontSize="12.5" TextWrapping="Wrap" />
-                                                    <TextBlock Text="{Binding HobbiesText}" IsVisible="{Binding HasHobbies}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-                                                    <TextBlock Text="{Binding BioText}" IsVisible="{Binding HasBio}" Classes="muted" FontSize="12" FontStyle="Italic" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8"
-                                                            VerticalAlignment="Center" IsVisible="{Binding IsPending}">
-                                                    <Button Classes="danger" Content="Reject" Width="84" Height="34"
-                                                            Click="btnReject_Click" />
-                                                    <Button Classes="primary" Content="Approve" Width="92" Height="34"
-                                                            Click="btnApprove_Click" />
-                                                </StackPanel>
-                                                <Border Grid.Column="4" Classes="status" VerticalAlignment="Center"
-                                                        Classes.rejected="{Binding !IsApproved}"
-                                                        IsVisible="{Binding !IsPending}">
-                                                    <TextBlock Text="{Binding Status}" />
-                                                </Border>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <TextBlock x:Name="lblNoRequests" IsVisible="False" Classes="muted" TextWrapping="Wrap"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="360"
-                                       Text="No ride requests yet. Riders who pick your trip show up here." />
-                        </Panel>
-                    </Grid>
-                </Border>
-            </Grid>
-        </Grid>
+            </TabItem>
+        </TabControl>
     </Grid>
 </Window>

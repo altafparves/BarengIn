@@ -15,6 +15,8 @@
 -- ---------------------------------------------------------------
 -- RESET (children first, then parents, then types)
 -- ---------------------------------------------------------------
+DROP TABLE IF EXISTS driver_location  CASCADE;
+DROP TABLE IF EXISTS ride_booking     CASCADE;
 DROP TABLE IF EXISTS rating           CASCADE;
 DROP TABLE IF EXISTS report           CASCADE;
 DROP TABLE IF EXISTS co2_log          CASCADE;
@@ -253,6 +255,41 @@ CREATE TABLE rating (
     created_at TIMESTAMP NOT NULL DEFAULT now(),
     CHECK (rater_id <> rated_id),
     UNIQUE (ride_id, rater_id, rated_id)
+);
+
+-- ---------------------------------------------------------------
+-- RIDE_BOOKING / DRIVER_LOCATION (on-demand booking, 2026-11-29)
+-- A rider books a ride; drivers nearby see it and one accepts, which
+-- creates a normal ride with the rider's ride_request already accepted.
+-- driver_location is where a driver is now, for riders' maps.
+-- ---------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ride_booking (
+    booking_id             SERIAL PRIMARY KEY,
+    passenger_id           INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    pickup_address         VARCHAR(255) NOT NULL,
+    pickup_lat             DECIMAL(10,7) NOT NULL CHECK (pickup_lat BETWEEN -90 AND 90),
+    pickup_lng             DECIMAL(10,7) NOT NULL CHECK (pickup_lng BETWEEN -180 AND 180),
+    destination_faculty_id INT NOT NULL REFERENCES faculty(faculty_id),
+    desired_departure      TIMESTAMP NOT NULL,
+    seats                  SMALLINT NOT NULL DEFAULT 1 CHECK (seats BETWEEN 1 AND 6),
+    offered_fare           DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (offered_fare >= 0),
+    status                 VARCHAR(12) NOT NULL DEFAULT 'searching'
+                           CHECK (status IN ('searching', 'matched', 'cancelled')),
+    matched_driver_id      INT REFERENCES users(user_id) ON DELETE SET NULL,
+    matched_ride_id        INT REFERENCES ride(ride_id) ON DELETE SET NULL,
+    created_at             TIMESTAMP NOT NULL DEFAULT now(),
+    responded_at           TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ride_booking_status ON ride_booking(status, desired_departure);
+CREATE INDEX IF NOT EXISTS idx_ride_booking_passenger ON ride_booking(passenger_id);
+
+CREATE TABLE IF NOT EXISTS driver_location (
+    driver_id  INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+    area       VARCHAR(255) NOT NULL,
+    lat        DECIMAL(10,7) NOT NULL CHECK (lat BETWEEN -90 AND 90),
+    lng        DECIMAL(10,7) NOT NULL CHECK (lng BETWEEN -180 AND 180),
+    is_online  BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
 -- ---------------------------------------------------------------

@@ -195,25 +195,7 @@ public sealed class RideRepository
             drvCmd.ExecuteNonQuery();
         }
 
-        // Use the vehicle the driver saved on the My vehicle tab; fall back to a placeholder only if none exists.
-        int vehicleId;
-        using (var ownCmd = new NpgsqlCommand(SelectDriverVehicleSql("vehicle_id"), conn, tx))
-        {
-            ownCmd.Parameters.AddWithValue("uid", userId);
-            vehicleId = ownCmd.ExecuteScalar() is int own ? own : 0;
-        }
-
-        if (vehicleId == 0)
-        {
-            using var vehCmd = new NpgsqlCommand(@"
-                INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
-                VALUES (@uid, @plate, 'Mazda 6', 'Red', 4)
-                ON CONFLICT (plate_number) DO UPDATE SET model = EXCLUDED.model
-                RETURNING vehicle_id;", conn, tx);
-            vehCmd.Parameters.AddWithValue("uid", userId);
-            vehCmd.Parameters.AddWithValue("plate", PlaceholderPlate(userId));
-            vehicleId = (int)vehCmd.ExecuteScalar()!;
-        }
+        int vehicleId = EnsureDriverVehicle(conn, tx, userId);
 
         (double originLat, double originLng) = Services.RouteApiService.TryGetKnownAreaCoordinates(originAddress, out var originCoords)
             ? originCoords
@@ -243,6 +225,31 @@ public sealed class RideRepository
         int rideId = rideCmd.ExecuteScalar() is int id ? id : 0;
         tx.Commit();
         return rideId;
+    }
+
+    /// <summary>
+    /// The vehicle a new ride uses: the one the driver saved on the My vehicle tab, or a placeholder
+    /// only if none exists. Expects the driver row to exist already.
+    /// </summary>
+    internal static int EnsureDriverVehicle(NpgsqlConnection conn, NpgsqlTransaction tx, int userId)
+    {
+        using (var ownCmd = new NpgsqlCommand(SelectDriverVehicleSql("vehicle_id"), conn, tx))
+        {
+            ownCmd.Parameters.AddWithValue("uid", userId);
+            if (ownCmd.ExecuteScalar() is int own)
+            {
+                return own;
+            }
+        }
+
+        using var vehCmd = new NpgsqlCommand(@"
+            INSERT INTO vehicle (driver_id, plate_number, model, color, seat_capacity)
+            VALUES (@uid, @plate, 'Mazda 6', 'Red', 4)
+            ON CONFLICT (plate_number) DO UPDATE SET model = EXCLUDED.model
+            RETURNING vehicle_id;", conn, tx);
+        vehCmd.Parameters.AddWithValue("uid", userId);
+        vehCmd.Parameters.AddWithValue("plate", PlaceholderPlate(userId));
+        return (int)vehCmd.ExecuteScalar()!;
     }
 
     public List<(int RideId, string DriverName, string Origin, string Faculty, string Departs, int Seats, decimal Cost, string DriverNim, string DriverHobbies, string DriverBio)> FindRidesWithOriginAndProfile(
@@ -590,6 +597,21 @@ public sealed class RideRepository
         if (userCmd.ExecuteScalar() is not int userId)
         {
             return 0;
+        }
+
+        // Riders can only join a trip that hasn't left yet, and never their own trip.
+        using (var rideCmd = new NpgsqlCommand(@"
+            SELECT 1 FROM ride
+            WHERE ride_id = @rideId
+              AND status = 'scheduled'::ride_status_type
+              AND driver_id <> @uid;", conn, tx))
+        {
+            rideCmd.Parameters.AddWithValue("rideId", rideId);
+            rideCmd.Parameters.AddWithValue("uid", userId);
+            if (rideCmd.ExecuteScalar() is null)
+            {
+                return 0;
+            }
         }
 
         (double pickupLat, double pickupLng) = Services.RouteApiService.TryGetKnownAreaCoordinates(pickupAddress, out var pickupCoords)
