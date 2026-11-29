@@ -10,7 +10,7 @@ public static class RideLogic
     {
         ("Satrio", "Jakal Km 5.5", 30, 3, "Rp 5.000", "24/510001/TK/58001", "badminton, indie music, coffee", "Driving red Mazda 6 from Jakal Km 5.5 to FT."),
         ("Nalen", "Seturan", 45, 4, "Rp 6.000", "24/510002/EK/58002", "podcasts, running, culinary", "Commuting in Toyota Fortuner from Seturan to FEB."),
-        ("Raka Wijaya", "Pogung Dalangan", 60, 1, "Rp 4.000", "24/510003/KU/58003", "basketball, photography", "Quiet morning ride from Pogung to campus."),
+        ("Raka Wijaya", "Pogung Dalangan", 60, 1, "Free", "24/510003/KU/58003", "basketball, photography", "Quiet morning ride from Pogung to campus."),
     };
 
     public static string Departure(TimeSpan classStart, int minutesBefore)

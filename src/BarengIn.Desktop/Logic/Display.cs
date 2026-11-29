@@ -9,6 +9,12 @@ public static class Display
         return "Rp " + amount.ToString("N0", CultureInfo.InvariantCulture).Replace(",", ".");
     }
 
+    /// <summary>Fare shown to riders: "Free" for a free ride, otherwise the Rupiah amount.</summary>
+    public static string Fare(int amount)
+    {
+        return amount <= 0 ? "Free" : Rupiah(amount);
+    }
+
     public static string Co2(double kg)
     {
         return "Estimated CO2 saved: " + kg.ToString("0.0", CultureInfo.InvariantCulture) + " kg";

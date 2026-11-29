@@ -43,7 +43,7 @@ public sealed class MyTrip
         PickupAddress = r.PickupAddress,
         Destination = r.Destination,
         Departs = RideRepository.FormatDeparture(r.DepartureTime),
-        CostText = Display.Rupiah((int)r.CostPerSeat),
+        CostText = Display.Fare((int)r.CostPerSeat),
         RequestStatus = r.RequestStatus.ToLowerInvariant(),
         RideStatus = r.RideStatus.ToLowerInvariant(),
         MyRating = r.MyRating,

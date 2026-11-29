@@ -120,11 +120,11 @@ public class TripFlowTests
         home.RefreshMyTrip();
 
         Assert.Equal("Completed", home.Find<TextBlock>("lblTripStatus").Text);
-        Assert.True(home.Find<Grid>("pnlRate").IsVisible);
+        Assert.True(home.Find<StackPanel>("pnlRate").IsVisible);
 
         home.Click("btnRate5");
         Assert.Equal(5, trip.MyRating);
-        Assert.False(home.Find<Grid>("pnlRate").IsVisible);
+        Assert.False(home.Find<StackPanel>("pnlRate").IsVisible);
         Assert.True(home.Find<TextBlock>("lblRated").IsVisible);
 
         home.Click("btnTripDismiss");
@@ -166,6 +166,7 @@ public class TripFlowTests
 
             // Departure in the future, so CO2 only counts because the driver completes the trip.
             int rideId = rides.InsertRide(driverNim, "Seturan", "Engineering (FT)", DateTime.Today.AddDays(1).AddHours(8), 2, 6000m);
+            Assert.Equal(0, rides.InsertRequest(rideId, driverNim, "Seturan")); // can't ride your own trip
             int requestId = rides.InsertRequest(rideId, paxNim, "Pogung");
 
             var pending = Assert.Single(rides.GetPassengerTrips(paxNim));
@@ -180,6 +181,7 @@ public class TripFlowTests
             Assert.Equal(0, rides.GetApprovedPassengerCo2Saved(paxNim));
 
             Assert.True(rides.UpdateRideStatus(rideId, driverNim, "ongoing"));
+            Assert.Equal(0, rides.InsertRequest(rideId, paxNim, "Pogung")); // trip already left
             Assert.Equal("ongoing", Assert.Single(rides.GetDriverActiveRides(driverNim)).Status);
             Assert.Equal("ongoing", Assert.Single(rides.GetPassengerTrips(paxNim)).RideStatus);
 

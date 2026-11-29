@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using BarengIn.Desktop.Controls;
 using BarengIn.Desktop.Logic;
 using BarengIn.Desktop.Models;
 using BarengIn.Domain;
@@ -18,6 +20,10 @@ public partial class DriverWindow : Window
     private CancellationTokenSource? suggestCts;
     private bool suppressSuggestions;
     private (string Model, string Color, string Plate, int Seats)? savedVehicle;
+    private readonly DispatcherTimer requestPoll;
+    private (string Area, bool IsOnline)? driverLocation;
+    private List<BookingItem> openBookings = new();
+    private readonly DispatcherTimer bookingPoll;
 
     public DriverWindow()
     {
@@ -53,10 +59,43 @@ public partial class DriverWindow : Window
         }
 
         LoadVehicle();
+        LoadDriverLocation();
+        RefreshBookings();
+
+        // Keep the demand list fresh while the window is open.
+        bookingPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        bookingPoll.Tick += (_, _) =>
+        {
+            if (AppDb.IsAvailable)
+            {
+                RefreshBookings();
+            }
+        };
+        bookingPoll.Start();
 
         trips.CollectionChanged += (_, _) => UpdateSummary();
         AppSession.DriverRequests.CollectionChanged += OnRequestsChanged;
         UpdateSummary();
+
+        // Keep "Ride requests" live so a new rider shows up without pressing Refresh.
+        requestPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        requestPoll.Tick += (_, _) =>
+        {
+            if (!AppDb.IsAvailable)
+            {
+                return;
+            }
+
+            try
+            {
+                RefreshFromDatabase();
+            }
+            catch
+            {
+                // Keep the current list if a background refresh fails.
+            }
+        };
+        requestPoll.Start();
     }
 
     private void OnRequestsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -66,7 +105,9 @@ public partial class DriverWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        requestPoll.Stop();
         AppSession.DriverRequests.CollectionChanged -= OnRequestsChanged;
+        bookingPoll.Stop();
         CancelAndClear(ref routeCts);
         CancelAndClear(ref suggestCts);
         base.OnClosed(e);
@@ -229,7 +270,7 @@ public partial class DriverWindow : Window
                 r.Faculty,
                 r.Departs,
                 r.Seats,
-                Display.Rupiah((int)r.Cost),
+                Display.Fare((int)r.Cost),
                 dbRideId: r.RideId,
                 status: r.Status));
         }
@@ -303,7 +344,7 @@ public partial class DriverWindow : Window
 
         string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
         int seats = (int)(nudSeats.Value ?? 1);
-        int cost = (int)(nudCost.Value ?? 0);
+        int cost = chkFree.IsChecked == true ? 0 : (int)(nudCost.Value ?? 0);
 
         // Domain Encapsulation: Driver.PublishNewTrip constructs Trip and adds to private publishedTrips.
         var trip = activeDriver.PublishNewTrip(
@@ -338,17 +379,51 @@ public partial class DriverWindow : Window
                 faculty,
                 time.ToString(@"hh\:mm"),
                 trip.AvailableSeats,
-                Display.Rupiah(cost),
+                Display.Fare(cost),
                 trip.TripId));
         }
         suppressSuggestions = true;
         tbOrigin.Text = "";
         bdrSuggestions.IsVisible = false;
         suppressSuggestions = false;
+        tabDriver.SelectedItem = tabTrips;
         await UpdateRoutePreviewAsync(origin, faculty);
     }
 
-    private void ApproveCore(object? sender)
+    private void btnNewTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        tabDriver.SelectedItem = tabPost;
+    }
+
+    private void btnBackToTrips_Click(object? sender, RoutedEventArgs e)
+    {
+        tabDriver.SelectedItem = tabTrips;
+    }
+
+    private int lastPaidCost = 5000;
+
+    /// <summary>Free ride: the fare is fixed at 0 and shown to riders as "Free".</summary>
+    private void chkFree_Changed(object? sender, RoutedEventArgs e)
+    {
+        bool free = chkFree.IsChecked == true;
+        if (free)
+        {
+            if ((nudCost.Value ?? 0) > 0)
+            {
+                lastPaidCost = (int)nudCost.Value!.Value;
+            }
+
+            nudCost.Value = 0;
+        }
+        else if ((nudCost.Value ?? 0) == 0)
+        {
+            nudCost.Value = lastPaidCost;
+        }
+
+        nudCost.IsEnabled = !free;
+    }
+
+    private async Task ApproveCoreAsync(object? sender)
     {
         if (((Button)sender!).DataContext is not RequestItem item)
         {
@@ -357,17 +432,23 @@ public partial class DriverWindow : Window
 
         if (AppDb.IsAvailable && item.DbRequestId > 0)
         {
+            bool approved;
             try
             {
-                if (AppDb.Rides.ApproveRequest(item.DbRequestId))
-                {
-                    RefreshFromDatabase();
-                }
+                approved = AppDb.Rides.ApproveRequest(item.DbRequestId);
             }
             catch
             {
-                // Ignore transient DB errors cleanly.
+                await MessageBox.Show(this, "Could not reach the database, so the rider was not approved. Try again.");
+                return;
             }
+
+            RefreshFromDatabase();
+            if (!approved)
+            {
+                await MessageBox.Show(this, "This rider couldn't be approved. The trip may be full or already on the way, or the request changed. The list has been refreshed.");
+            }
+
             return;
         }
 
@@ -424,9 +505,9 @@ public partial class DriverWindow : Window
         }
     }
 
-    private void btnApprove_Click(object? sender, RoutedEventArgs e)
+    private async void btnApprove_Click(object? sender, RoutedEventArgs e)
     {
-        ApproveCore(sender);
+        await ApproveCoreAsync(sender);
         UpdateSummary();
     }
 
@@ -438,10 +519,41 @@ public partial class DriverWindow : Window
 
     private async void btnStartTrip_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is TripRow trip)
+        if ((sender as Control)?.DataContext is not TripRow trip)
         {
-            await AdvanceTripAsync(trip, "ongoing");
+            return;
         }
+
+        if (AppDb.IsAvailable && trip.DbRideId > 0)
+        {
+            // Pick up riders who requested since the last refresh, so none are declined unseen.
+            try
+            {
+                RefreshFromDatabase();
+                UpdateSummary();
+            }
+            catch
+            {
+                // Fall through with the list we have; AdvanceTripAsync reports DB errors.
+            }
+        }
+
+        int waiting = AppSession.DriverRequests.Count(r => r.IsPending && r.DbRideId == trip.DbRideId && trip.DbRideId > 0);
+        if (waiting > 0)
+        {
+            string riders = waiting == 1 ? "1 rider is" : $"{waiting} riders are";
+            bool start = await MessageBox.Confirm(
+                this,
+                $"{riders} still waiting for your answer on this trip. Starting now will decline them. Approve them first under Ride requests, or start anyway?",
+                confirmText: "Start anyway",
+                cancelText: "Go back");
+            if (!start)
+            {
+                return;
+            }
+        }
+
+        await AdvanceTripAsync(trip, "ongoing");
     }
 
     private async void btnCompleteTrip_Click(object? sender, RoutedEventArgs e)
@@ -518,6 +630,211 @@ public partial class DriverWindow : Window
     private void btnLogout_Click(object? sender, RoutedEventArgs e)
     {
         Navigator.Logout(this);
+    }
+
+    /// <summary>Open bookings currently listed under "Ride bookings", nearest first.</summary>
+    public IReadOnlyList<BookingItem> OpenBookings => openBookings;
+
+    private void LoadDriverLocation()
+    {
+        driverLocation = null;
+        if (AppDb.IsAvailable && !string.IsNullOrWhiteSpace(AppSession.Nim))
+        {
+            try
+            {
+                driverLocation = AppDb.Demand.GetDriverLocation(AppSession.Nim);
+            }
+            catch
+            {
+                driverLocation = null;
+            }
+        }
+        else
+        {
+            driverLocation = DemandLogic.OfflineDriverLocation;
+        }
+
+        tbDriverArea.Text = driverLocation?.Area ?? "";
+    }
+
+    /// <summary>Reloads riders' open bookings (the demand), the tab badge and the driver map.</summary>
+    public void RefreshBookings()
+    {
+        string? area = driverLocation?.Area;
+        try
+        {
+            openBookings = DemandLogic.OpenBookings(area, AppSession.Nim);
+        }
+        catch
+        {
+            // Keep the last list if the database is unreachable.
+        }
+
+        lvBookings.ItemsSource = openBookings;
+        lblNoBookings.IsVisible = openBookings.Count == 0;
+        bdrBookingsBadge.IsVisible = openBookings.Count > 0;
+        bdrBookingsBadgeText.Text = openBookings.Count > 9 ? "9+" : openBookings.Count.ToString();
+
+        int near = openBookings.Count(b => b.DistanceKm >= 0 && b.DistanceKm <= DemandLogic.NearbyRadiusKm);
+        lblDemand.Text = openBookings.Count switch
+        {
+            0 => "No riders waiting right now",
+            1 => "1 rider is looking for a ride",
+            _ => $"{openBookings.Count} riders are looking for a ride",
+        } + (area is null || openBookings.Count == 0 ? "" : $" · {near} within {DemandLogic.NearbyRadiusKm:0} km of you");
+        lblOnlineStatus.Text = driverLocation is { IsOnline: true } loc
+            ? $"You're online at {loc.Area}. Riders nearby see you on their map."
+            : "You're offline. Go online so riders see you on their map and you see how far each pickup is.";
+        btnGoOffline.IsVisible = driverLocation is { IsOnline: true };
+
+        var markers = new List<MapMarker>();
+        if (area is not null)
+        {
+            var me = RouteApiService.ResolveAreaCoordinates(area);
+            markers.Add(new MapMarker(me.Lat, me.Lon, MapMarkerKind.Me, "You", area.Split(" (")[0]));
+        }
+
+        markers.AddRange(openBookings.Take(10).Select(b => new MapMarker(
+            b.Lat, b.Lon, MapMarkerKind.Rider, b.PassengerName,
+            b.FareText + (b.DistanceKm >= 0 ? " · " + GeoMath.DistanceText(b.DistanceKm) : ""))));
+        mapDriver.Markers = markers;
+        mapDriver.RadiusKm = area is null ? 0 : DemandLogic.NearbyRadiusKm;
+    }
+
+    private async void btnGoOnline_Click(object? sender, RoutedEventArgs e)
+    {
+        await SetOnlineAsync(true);
+    }
+
+    private async void btnGoOffline_Click(object? sender, RoutedEventArgs e)
+    {
+        await SetOnlineAsync(false);
+    }
+
+    /// <summary>Shares the driver's current area (online) or hides them from riders' maps (offline).</summary>
+    public async Task<bool> SetOnlineAsync(bool online)
+    {
+        string area = (tbDriverArea.Text ?? "").Trim();
+        if (area == "")
+        {
+            area = driverLocation?.Area ?? "";
+        }
+
+        if (area == "")
+        {
+            await MessageBox.Show(this, "Type the area you are in now, for example Pogung or Jakal Km 5.");
+            return false;
+        }
+
+        if (AppDb.IsAvailable)
+        {
+            try
+            {
+                if (!AppDb.Demand.SetDriverLocation(AppSession.Nim, area, online))
+                {
+                    await MessageBox.Show(this, "Could not update your location. Please log in again and retry.");
+                    return false;
+                }
+            }
+            catch
+            {
+                await MessageBox.Show(this, "Could not reach the database, so your location was not shared. Try again.");
+                return false;
+            }
+        }
+        else
+        {
+            DemandLogic.OfflineDriverLocation = (area, online);
+        }
+
+        driverLocation = (area, online);
+        tbDriverArea.Text = area;
+        RefreshBookings();
+        return true;
+    }
+
+    private void btnRefreshBookings_Click(object? sender, RoutedEventArgs e)
+    {
+        RefreshBookings();
+    }
+
+    private async void btnAcceptBooking_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is BookingItem booking)
+        {
+            await AcceptBookingAsync(booking);
+        }
+    }
+
+    /// <summary>
+    /// Accepts a rider's booking: a trip from their pickup to their destination is created with the rider
+    /// already approved, so it continues like any other trip (Start trip, Complete trip, rating).
+    /// </summary>
+    public async Task<bool> AcceptBookingAsync(BookingItem booking)
+    {
+        if (savedVehicle is null)
+        {
+            ShowVehicleTab("Add your vehicle first so the rider knows which car to look for.", isError: true);
+            return false;
+        }
+
+        if (AppDb.IsAvailable)
+        {
+            int rideId;
+            try
+            {
+                rideId = AppDb.Demand.AcceptBooking(booking.BookingId, AppSession.Nim);
+            }
+            catch
+            {
+                await MessageBox.Show(this, "Could not reach the database, so the booking was not accepted. Try again.");
+                return false;
+            }
+
+            if (rideId <= 0)
+            {
+                booking.IsTaken = true;
+                await MessageBox.Show(this, $"{booking.PassengerName}'s booking was just taken by another driver.");
+                RefreshBookings();
+                return false;
+            }
+
+            try
+            {
+                RefreshFromDatabase();
+            }
+            catch
+            {
+                // The trip is saved; the list refreshes on the next Refresh.
+            }
+        }
+        else
+        {
+            if (DemandLogic.TakeOfflineBooking(booking.BookingId) is null)
+            {
+                RefreshBookings();
+                return false;
+            }
+
+            int capacity = savedVehicle?.Seats ?? 4;
+            trips.Add(new TripRow(
+                booking.Pickup,
+                booking.Faculty,
+                booking.DepartsText,
+                Math.Max(0, capacity - booking.Seats),
+                booking.FareText));
+            AppSession.DriverRequests.Insert(0, new RequestItem(
+                booking.PassengerName,
+                booking.Pickup,
+                booking.Faculty,
+                initialStatus: "Approved",
+                passengerNim: booking.PassengerNim));
+        }
+
+        RefreshBookings();
+        UpdateSummary();
+        tabDriver.SelectedItem = tabTrips;
+        return true;
     }
 
     private void LoadVehicle()
