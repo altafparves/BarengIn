@@ -9,9 +9,9 @@
         MinWidth="360" MinHeight="640"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
-        Background="#F4F8F6">
+        Background="{DynamicResource BgBrush}">
 
-    <!-- Phone-width layout: a header, one screen per tab, and a bottom tab bar (Ride, Map, My trip, Profile). -->
+    <!-- Phone-width layout: a header, one screen per tab, and a bottom tab bar (Ride, Map, My trip, Activity, Profile). -->
     <Grid RowDefinitions="Auto,*">
         <Grid Grid.Row="0" Margin="16,14,16,8" ColumnDefinitions="*,Auto">
             <StackPanel Spacing="1" VerticalAlignment="Center">
@@ -35,9 +35,21 @@
                             <Border Classes="pill" Padding="12,7" HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <PathIcon Data="{StaticResource IconLeaf}" Width="14" Height="14" Foreground="#1F7A50" />
-                                    <TextBlock x:Name="lblCo2" FontWeight="SemiBold" FontSize="12.5" Foreground="#14573B" />
+                                    <TextBlock x:Name="lblCo2" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource HeadingBrush}" />
                                 </StackPanel>
                             </Border>
+
+                            <Button x:Name="btnCurrentTrip" Classes="currentTrip" IsVisible="False" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch" Click="btnCurrentTrip_Click">
+                                <Grid ColumnDefinitions="Auto,12,*,8,Auto">
+                                    <PathIcon Data="{StaticResource IconCar}" Width="22" Height="22" Foreground="White" />
+                                    <StackPanel Grid.Column="2" Spacing="1">
+                                        <TextBlock x:Name="lblCurrentTripTitle" Foreground="White" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="lblCurrentTripLine" Foreground="#CDEBDD" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="4" Text="View" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
 
                             <Border Classes="mcard">
                                 <StackPanel Spacing="12">
@@ -46,9 +58,9 @@
                                         <TextBox x:Name="tbOrigin" PlaceholderText="e.g. Pogung, Jakal, Seturan"
                                                  TextChanged="tbOrigin_TextChanged" />
                                         <Border x:Name="bdrSuggestions" Margin="0,4,0,0"
-                                                Background="White" BorderBrush="#228B5E" BorderThickness="1"
+                                                Background="{DynamicResource SurfaceBrush}" BorderBrush="#228B5E" BorderThickness="1"
                                                 CornerRadius="8" Padding="2" MaxHeight="190" IsVisible="False">
-                                            <ListBox x:Name="lvSuggestions" Background="White"
+                                            <ListBox x:Name="lvSuggestions" Background="{DynamicResource SurfaceBrush}"
                                                      SelectionChanged="lvSuggestions_SelectionChanged">
                                                 <ListBox.ItemTemplate>
                                                     <DataTemplate x:DataType="s:PlaceSuggestion">
@@ -73,15 +85,17 @@
                                                         HorizontalAlignment="Stretch" MinWidth="0" />
                                         </StackPanel>
                                     </Grid>
+                                    <Border Classes="soft" Padding="10,8">
+                                        <TextBlock x:Name="lblRouteInfo" Foreground="{DynamicResource HeadingBrush}" FontSize="12.5" TextWrapping="Wrap"
+                                                   Text="Enter your pickup area and press Find rides to see distance, ETA and CO2 saved." />
+                                    </Border>
                                     <Button x:Name="btnFind" Classes="primary" Content="Find rides"
                                             HorizontalAlignment="Stretch" Height="46" Click="btnFind_Click" />
-                                    <TextBlock x:Name="lblRouteInfo" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                                               Text="Enter your pickup area and press Find rides to see distance, ETA and CO2 saved." />
                                 </StackPanel>
                             </Border>
 
                             <StackPanel Spacing="2">
-                                <TextBlock x:Name="lblResultsTitle" Text="Available rides" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                                <TextBlock x:Name="lblResultsTitle" Text="Available rides" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                                 <TextBlock x:Name="lblResultsHint" Classes="muted" FontSize="12" TextWrapping="Wrap"
                                            Text="Search above to see verified UGM drivers going your way." />
                             </StackPanel>
@@ -98,23 +112,23 @@
                                                             <TextBlock Text="{Binding Initials}" />
                                                         </Border>
                                                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Driver}" FontWeight="Bold" FontSize="15" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Driver}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Text="{Binding DriverNim}" IsVisible="{Binding HasNim}" Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis" />
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                                            <TextBlock Text="{Binding Cost}" FontSize="16" FontWeight="Bold" Foreground="#14573B" HorizontalAlignment="Right" />
+                                                            <TextBlock Text="{Binding Cost}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource HeadingBrush}" HorizontalAlignment="Right" />
                                                             <TextBlock Text="per seat" Classes="muted" FontSize="11" HorizontalAlignment="Right" />
                                                         </StackPanel>
                                                     </Grid>
                                                     <Border Classes="soft" Padding="10,8">
-                                                        <TextBlock Text="{Binding RouteText}" FontWeight="SemiBold" FontSize="13" Foreground="#14573B" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding RouteText}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource HeadingBrush}" TextWrapping="Wrap" />
                                                     </Border>
                                                     <TextBlock Text="{Binding HobbiesText}" IsVisible="{Binding HasHobbies}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
                                                     <TextBlock Text="{Binding BioText}" IsVisible="{Binding HasBio}" Classes="muted" FontSize="12" FontStyle="Italic" TextWrapping="Wrap" />
                                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                                         <StackPanel>
                                                             <TextBlock Classes="caps" Text="DEPARTS" />
-                                                            <TextBlock Text="{Binding Departs}" FontSize="22" FontWeight="Bold" Foreground="#14573B" />
+                                                            <TextBlock Text="{Binding Departs}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource HeadingBrush}" />
                                                         </StackPanel>
                                                         <TextBlock Text="{Binding SeatsText}" Classes="muted" FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,4" />
                                                     </StackPanel>
@@ -131,9 +145,24 @@
                             <!-- Book on demand: nearby drivers see the request and one accepts -->
                             <Border Classes="mcard">
                                 <StackPanel Spacing="10">
-                                    <TextBlock Text="No ride that fits? Book one" FontSize="16" FontWeight="Bold" Foreground="#1D352B" />
+                                    <TextBlock Text="No ride that fits? Book one" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                                     <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                                                Text="Drivers near your pickup see your request. The first to accept picks you up." />
+                                    <StackPanel>
+                                        <TextBlock Classes="fieldLabel" Text="Pick me up at" />
+                                        <TextBox x:Name="tbBookPickup" PlaceholderText="e.g. Pogung Lor, Jakal Km 5" />
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="*,10,118">
+                                        <StackPanel>
+                                            <TextBlock Classes="fieldLabel" Text="Going to" />
+                                            <ComboBox x:Name="cbBookFaculty" HorizontalAlignment="Stretch" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Classes="fieldLabel" Text="Pickup time" />
+                                            <TimePicker x:Name="tpBookTime" ClockIdentifier="24HourClock" SelectedTime="07:30:00"
+                                                        HorizontalAlignment="Stretch" MinWidth="0" />
+                                        </StackPanel>
+                                    </Grid>
                                     <Grid ColumnDefinitions="*,10,*">
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Classes="fieldLabel" Text="Seats" />
@@ -155,10 +184,10 @@
                     </ScrollViewer>
 
                     <!-- Sticky request bar -->
-                    <Border Grid.Row="1" Background="White" BorderBrush="#DDE6E1" BorderThickness="0,1,0,0" Padding="16,10">
+                    <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,10">
                         <Grid ColumnDefinitions="*,10,Auto">
                             <TextBlock x:Name="lblSelectedRide" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12.5"
-                                       Foreground="#1D352B" FontWeight="Medium"
+                                       Foreground="{DynamicResource TextBrush}" FontWeight="Medium"
                                        Text="Pick a ride card, then request a seat." />
                             <Button x:Name="btnRequest" Grid.Column="2" Classes="primary" Content="Request ride"
                                     Width="130" Height="44" Click="btnRequest_Click" />
@@ -178,12 +207,12 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="12" Margin="16,4,16,16">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Nearby drivers" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                            <TextBlock Text="Nearby drivers" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                             <TextBlock x:Name="lblProximity" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                                       Text="Enter your pickup on the Ride tab and press Find rides to see drivers near you." />
+                                       Text="Enter your pickup on the Ride tab and press Find rides to see drivers near you. Drag the map to move it, use + and - to zoom, and pull the bar at the bottom to make it bigger." />
                         </StackPanel>
-                        <Border Classes="card" Padding="0" ClipToBounds="True" CornerRadius="16" Height="320">
-                            <c:MapView x:Name="mapView" />
+                        <Border Classes="card" Padding="0" ClipToBounds="True" CornerRadius="16">
+                            <c:MapView x:Name="mapView" Height="320" />
                         </Border>
                         <ListBox x:Name="lvNearby" Classes="cards" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
@@ -194,12 +223,12 @@
                                                 <TextBlock Text="{Binding Initials}" />
                                             </Border>
                                             <StackPanel Grid.Column="2" Spacing="1">
-                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding SubLine}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" />
                                                 <TextBlock Text="{Binding StatusText}" FontSize="11.5" Foreground="#228B5E" FontWeight="SemiBold" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="4" HorizontalAlignment="Right">
-                                                <TextBlock Text="{Binding DistanceText}" FontWeight="Bold" FontSize="14" Foreground="#14573B" HorizontalAlignment="Right" />
+                                                <TextBlock Text="{Binding DistanceText}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource HeadingBrush}" HorizontalAlignment="Right" />
                                                 <TextBlock Text="{Binding EtaText}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" />
                                             </StackPanel>
                                         </Grid>
@@ -223,8 +252,8 @@
                     <StackPanel Spacing="14" Margin="16,4,16,16">
                         <Border x:Name="bdrNoTrip" Classes="mcard">
                             <StackPanel Spacing="6" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconTrip}" Width="36" Height="36" Foreground="#9AA8A1" />
-                                <TextBlock Text="No trip yet" FontSize="16" FontWeight="Bold" Foreground="#1D352B" HorizontalAlignment="Center" />
+                                <PathIcon Data="{StaticResource IconTrip}" Width="36" Height="36" Foreground="{DynamicResource MutedBrush}" />
+                                <TextBlock Text="No trip yet" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Classes="muted" FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="280"
                                            Text="Request a ride or book one on the Ride tab. Your trip shows up here." />
                             </StackPanel>
@@ -239,10 +268,10 @@
                                         <TextBlock Text="Finding a driver" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock x:Name="lblBookingHeadline" FontSize="19" FontWeight="Bold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                <TextBlock x:Name="lblBookingHeadline" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="lblBookingSubline" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
                                 <Border Classes="soft" Padding="12,10">
-                                    <TextBlock x:Name="lblBookingNearby" FontSize="12.5" FontWeight="SemiBold" Foreground="#14573B" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="lblBookingNearby" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" TextWrapping="Wrap" />
                                 </Border>
                                 <Grid ColumnDefinitions="*,10,*">
                                     <Button x:Name="btnBookingRefresh" Classes="secondary" Content="Refresh" Height="42" HorizontalAlignment="Stretch" Click="btnBookingRefresh_Click" />
@@ -266,7 +295,7 @@
                                     </StackPanel>
                                 </Grid>
                                 <StackPanel Spacing="3">
-                                    <TextBlock x:Name="lblTripHeadline" FontSize="20" FontWeight="Bold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="lblTripHeadline" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                                     <TextBlock x:Name="lblTripSubline" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
                                 </StackPanel>
 
@@ -290,7 +319,7 @@
                                             <TextBlock x:Name="lblTripInitials" />
                                         </Border>
                                         <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock x:Name="lblTripDriver" FontWeight="Bold" FontSize="15" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="lblTripDriver" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock x:Name="lblTripVehicle" Classes="muted" FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <Border x:Name="bdrPlate" Grid.Column="4" Classes="plate" VerticalAlignment="Center">
@@ -298,14 +327,23 @@
                                         </Border>
                                     </Grid>
                                 </Border>
+                                <Button x:Name="btnReportDriver" Classes="link" Content="Report a problem with this driver" HorizontalAlignment="Center"
+                                        IsVisible="False" Click="btnReportDriver_Click" />
+                                <Button x:Name="btnMessageDriver" Classes="secondary" HorizontalAlignment="Stretch" Height="44"
+                                        IsVisible="False" Click="btnMessageDriver_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource IconChat}" Width="16" Height="16" />
+                                        <TextBlock x:Name="lblMessageDriver" Text="Message driver" />
+                                    </StackPanel>
+                                </Button>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <SelectableTextBlock x:Name="lblTripPhone" FontSize="13" FontWeight="SemiBold" Foreground="#14573B" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="lblTripFare" Grid.Column="1" FontWeight="Bold" FontSize="14" Foreground="#14573B" VerticalAlignment="Center" />
+                                    <SelectableTextBlock x:Name="lblTripPhone" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="lblTripFare" Grid.Column="1" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource HeadingBrush}" VerticalAlignment="Center" />
                                 </Grid>
 
                                 <!-- Rating after completion -->
                                 <StackPanel x:Name="pnlRate" Spacing="6" IsVisible="False" HorizontalAlignment="Center">
-                                    <TextBlock x:Name="lblRatePrompt" FontSize="15" FontWeight="Bold" Foreground="#1D352B" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
+                                    <TextBlock x:Name="lblRatePrompt" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
                                     <Button x:Name="btnRate1" Classes="star" Tag="1" Click="btnRate_Click" ToolTip.Tip="1 star">
                                         <PathIcon Data="M12,2 L14.9,8.6 L22,9.3 L16.6,14 L18.2,21 L12,17.3 L5.8,21 L7.4,14 L2,9.3 L9.1,8.6 Z" Width="30" Height="30" />
@@ -331,6 +369,46 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- ACTIVITY: every request, current ones first -->
+            <TabItem x:Name="tabActivity" Classes="nav">
+                <TabItem.Header>
+                    <StackPanel Classes="navHeader">
+                        <PathIcon Data="{StaticResource IconHistory}" />
+                        <TextBlock Text="Activity" />
+                    </StackPanel>
+                </TabItem.Header>
+                <Grid RowDefinitions="Auto,8,*" Margin="16,4,16,16">
+                    <StackPanel Spacing="1">
+                        <TextBlock Text="Activity" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock x:Name="lblActivitySummary" Classes="muted" FontSize="12" Text="Your rides, current and past. Tap one for details." />
+                    </StackPanel>
+                    <ListBox x:Name="lvActivity" Grid.Row="2" Classes="cards" SelectionChanged="lvActivity_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:MyTrip">
+                                <Border Classes="itemCard" Padding="14,12">
+                                    <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,Auto,Auto">
+                                        <TextBlock Text="{Binding Destination, StringFormat='To {0}'}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Row="1" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                   Text="{Binding ActivityLine}" />
+                                        <TextBlock Grid.Row="2" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" Margin="0,4,0,0"
+                                                   Text="{Binding CostText}" />
+                                        <Border Grid.Column="2" Classes="status" VerticalAlignment="Top"
+                                                Classes.pending="{Binding IsActive}"
+                                                Classes.rejected="{Binding IsStopped}">
+                                            <TextBlock Text="{Binding StatusText}" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Border x:Name="bdrNoActivity" Grid.Row="2" Classes="mcard" VerticalAlignment="Top" IsVisible="False">
+                        <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="No rides yet. Rides you request or book show up here." />
+                    </Border>
+                </Grid>
+            </TabItem>
+
             <!-- PROFILE -->
             <TabItem x:Name="tabProfile" Classes="nav">
                 <TabItem.Header>
@@ -349,6 +427,12 @@
                             </StackPanel>
                         </Border>
                         <Button x:Name="btnProfile" Classes="secondary" Content="Edit profile" HorizontalAlignment="Stretch" Height="46" Click="btnProfile_Click" />
+                        <Button x:Name="btnSettings" Classes="secondary" HorizontalAlignment="Stretch" Height="46" Click="btnSettings_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource IconSettings}" Width="16" Height="16" />
+                                <TextBlock Text="Settings: drive instead, dark mode" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="btnLogout" Classes="danger" Content="Log out" HorizontalAlignment="Stretch" Height="46" Click="btnLogout_Click" />
                     </StackPanel>
                 </ScrollViewer>

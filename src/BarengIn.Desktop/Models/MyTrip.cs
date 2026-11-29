@@ -15,6 +15,7 @@ public sealed class MyTrip
     public int RideId { get; init; }
     public string DriverName { get; init; } = "";
     public string DriverPhone { get; init; } = "";
+    public string DriverNim { get; init; } = "";
     public string VehicleModel { get; init; } = "";
     public string VehicleColor { get; init; } = "";
     public string PlateNumber { get; init; } = "";
@@ -37,6 +38,7 @@ public sealed class MyTrip
         RideId = r.RideId,
         DriverName = r.DriverName,
         DriverPhone = r.DriverPhone,
+        DriverNim = r.DriverNim,
         VehicleModel = r.VehicleModel,
         VehicleColor = r.VehicleColor,
         PlateNumber = r.PlateNumber,
@@ -118,6 +120,16 @@ public sealed class MyTrip
             return car == "" ? "driver's car" : car;
         }
     }
+
+    /// <summary>Declined or cancelled: shown with a red pill in Activity.</summary>
+    public bool IsStopped => IsDeclined || IsCancelled;
+
+    /// <summary>One line for the Activity list: pickup, departure and driver.</summary>
+    public string ActivityLine => $"From {PickupAddress} · {Departs} · {DriverName}";
+
+    /// <summary>Current trips first, then the rest, each newest first.</summary>
+    public static List<MyTrip> ForActivity(IEnumerable<MyTrip> newestFirst) =>
+        newestFirst.Where(t => t.IsActive).Concat(newestFirst.Where(t => !t.IsActive)).ToList();
 
     public string RouteText => $"{PickupAddress}  →  {Destination}";
 

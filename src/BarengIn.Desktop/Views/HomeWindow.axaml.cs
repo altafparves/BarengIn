@@ -29,6 +29,18 @@ public partial class HomeWindow : Window
         lblWelcome.Text = "Hi, " + AppSession.Name + " (" + AppSession.Role + ")";
         cbFaculty.ItemsSource = Faculties.All;
         cbFaculty.SelectedItem = AppSession.Faculty;
+        cbBookFaculty.ItemsSource = Faculties.All;
+        cbBookFaculty.SelectedItem = AppSession.Faculty;
+
+        // The booking card follows the search above until the rider changes it there.
+        cbFaculty.SelectionChanged += (_, _) => cbBookFaculty.SelectedItem = cbFaculty.SelectedItem;
+        dtpTime.SelectedTimeChanged += (_, _) =>
+        {
+            if (dtpTime.SelectedTime is { } t)
+            {
+                tpBookTime.SelectedTime = t - TimeSpan.FromMinutes(30);
+            }
+        };
         RefreshApprovedCo2FromDb();
         UpdateCo2Label();
         if (!AppDb.IsAvailable)
@@ -148,16 +160,28 @@ public partial class HomeWindow : Window
     {
         CancelAndClear(ref suggestCts);
         bdrSuggestions.IsVisible = false;
-        string origin = (tbOrigin.Text ?? "").Trim();
+        // The booking card has its own pickup, destination and time; they start from the search above.
+        string origin = (tbBookPickup.Text ?? "").Trim();
         if (origin == "")
         {
-            await MessageBox.Show(this, "Please enter your pickup area first.");
+            origin = (tbOrigin.Text ?? "").Trim();
+        }
+
+        if (origin == "")
+        {
+            await MessageBox.Show(this, "Please enter where you want to be picked up.");
             return false;
         }
 
-        string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
-        TimeSpan classStart = dtpTime.SelectedTime ?? TimeSpan.FromHours(8);
-        DateTime departure = DemandLogic.NextDeparture(classStart - TimeSpan.FromMinutes(30));
+        if (!await EnsureVerifiedAsync())
+        {
+            return false;
+        }
+
+        string faculty = cbBookFaculty.SelectedItem as string ?? cbFaculty.SelectedItem as string ?? Faculties.All[0];
+        TimeSpan pickupTime = tpBookTime.SelectedTime
+            ?? (dtpTime.SelectedTime ?? TimeSpan.FromHours(8)) - TimeSpan.FromMinutes(30);
+        DateTime departure = DemandLogic.NextDeparture(pickupTime);
         int seats = (int)(nudBookSeats.Value ?? 1);
         decimal fare = chkBookFree.IsChecked == true ? 0 : nudOffer.Value ?? 0;
 
@@ -307,8 +331,79 @@ public partial class HomeWindow : Window
 
         var visible = all.Where(t => !AppSession.DismissedTrips.Contains(t.RequestId)).ToList();
         ShowTrip(MyTrip.PickCurrent(visible));
+        ShowActivity(all);
         RefreshApprovedCo2FromDb();
         UpdateCo2Label();
+    }
+
+    /// <summary>Fills the Activity tab and the "current trip" banner on the Ride screen.</summary>
+    private void ShowActivity(IReadOnlyList<MyTrip> all)
+    {
+        var items = MyTrip.ForActivity(all);
+        lvActivity.ItemsSource = items;
+        bdrNoActivity.IsVisible = items.Count == 0;
+        lvActivity.IsVisible = items.Count > 0;
+        int active = items.Count(t => t.IsActive);
+        lblActivitySummary.Text = items.Count == 0
+            ? "Your rides, current and past"
+            : $"{active} current · {items.Count - active} past";
+
+        var current = items.FirstOrDefault(t => t.IsActive);
+        btnCurrentTrip.IsVisible = current is not null;
+        if (current is not null)
+        {
+            lblCurrentTripTitle.Text = current.StatusText + ": to " + current.Destination;
+            lblCurrentTripLine.Text = "Pickup " + current.PickupAddress + " · " + current.Departs;
+        }
+    }
+
+    /// <summary>Opens the trip chat with the driver of the trip on the My trip card.</summary>
+    public ChatWindow? OpenDriverChat()
+    {
+        if (currentTrip is not { ShowContact: true } trip)
+        {
+            return null;
+        }
+
+        var chat = new ChatWindow(trip.RideId, trip.DriverName, trip.VehicleText + " · " + trip.Departs);
+        chat.Show();
+        return chat;
+    }
+
+    /// <summary>Shows one ride from Activity on the My trip screen.</summary>
+    public void OpenActivityTrip(MyTrip trip)
+    {
+        ShowTrip(trip);
+        tabResults.SelectedItem = tabMyTrip;
+    }
+
+    private void lvActivity_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (lvActivity.SelectedItem is MyTrip trip)
+        {
+            lvActivity.SelectedItem = null;
+            OpenActivityTrip(trip);
+        }
+    }
+
+    private void btnReportDriver_Click(object? sender, RoutedEventArgs e)
+    {
+        if (currentTrip is { } trip)
+        {
+            new ReportWindow(trip.DriverNim, trip.DriverName, trip.RideId).Show();
+        }
+    }
+
+    private void btnMessageDriver_Click(object? sender, RoutedEventArgs e) => OpenDriverChat();
+
+    private void btnSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        Navigator.Go<SettingsWindow>(this);
+    }
+
+    private void btnCurrentTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        tabResults.SelectedItem = tabMyTrip;
     }
 
     private void ShowTrip(MyTrip? trip)
@@ -354,6 +449,9 @@ public partial class HomeWindow : Window
         lblTripPhone.Text = trip.ShowContact && !string.IsNullOrWhiteSpace(trip.DriverPhone)
             ? "Contact: " + trip.DriverPhone
             : "Contact shared after the driver accepts";
+        btnMessageDriver.IsVisible = trip.ShowContact;
+        btnReportDriver.IsVisible = trip.IsAccepted && !string.IsNullOrWhiteSpace(trip.DriverNim);
+        lblMessageDriver.Text = "Message " + trip.DriverName;
         lblTripPlate.Text = string.IsNullOrWhiteSpace(trip.PlateNumber) ? "-" : trip.PlateNumber;
         bdrPlate.IsVisible = !string.IsNullOrWhiteSpace(trip.PlateNumber);
         lblTripFare.Text = trip.CostText + " · " + trip.Departs;
@@ -470,8 +568,17 @@ public partial class HomeWindow : Window
         }
     }
 
+    private string lastSyncedPickup = "";
+
     private async void tbOrigin_TextChanged(object? sender, TextChangedEventArgs e)
     {
+        string typed = tbOrigin.Text ?? "";
+        if ((tbBookPickup.Text ?? "") == lastSyncedPickup)
+        {
+            tbBookPickup.Text = typed;
+        }
+
+        lastSyncedPickup = typed;
         if (suppressSuggestions)
         {
             return;
@@ -566,7 +673,7 @@ public partial class HomeWindow : Window
         {
             try
             {
-                var dbRides = AppDb.Rides.FindRidesWithOriginAndProfile(faculty, origin)
+                var dbRides = AppDb.Rides.FindRidesWithOriginAndProfile(faculty, origin, AppSession.Nim)
                     .Select(r => new RideRow(
                         r.DriverName,
                         r.Faculty,
@@ -667,6 +774,11 @@ public partial class HomeWindow : Window
             return;
         }
 
+        if (!await EnsureVerifiedAsync())
+        {
+            return;
+        }
+
         string pickup = string.IsNullOrWhiteSpace(tbOrigin.Text) ? "Jakal Km 5" : tbOrigin.Text!.Trim();
         if (AppSession.CurrentUser is Passenger passenger)
         {
@@ -680,7 +792,7 @@ public partial class HomeWindow : Window
             {
                 if (AppDb.Rides.InsertRequest(ride.RideId, AppSession.Nim, pickup) <= 0)
                 {
-                    await MessageBox.Show(this, "Could not send the request. The driver may have already left, or this is your own trip. Search again to see open rides.");
+                    await MessageBox.Show(this, "Could not send the request. The trip may have already left or filled up, or the driver declined you earlier. Search again to see open rides.");
                     return;
                 }
             }
@@ -711,6 +823,18 @@ public partial class HomeWindow : Window
         RefreshMyTrip();
         lblSelectedRide.Text = "Request sent to " + ride.Driver + ". Follow it on the My trip tab.";
         tabResults.SelectedItem = tabMyTrip;
+    }
+
+    /// <summary>Only students whose KTM an admin has verified can request seats or book rides.</summary>
+    private async Task<bool> EnsureVerifiedAsync()
+    {
+        if (AppSession.CurrentUser is { } user && !user.IsVerified())
+        {
+            await MessageBox.Show(this, "Your KTM is still being verified. You can look around, and you can request or book a ride as soon as an admin verifies it.");
+            return false;
+        }
+
+        return true;
     }
 
     private void btnProfile_Click(object? sender, RoutedEventArgs e)

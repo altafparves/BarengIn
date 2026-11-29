@@ -16,6 +16,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Logic.ThemeSettings.Load();
             desktop.MainWindow = new LoginWindow();
         }
 

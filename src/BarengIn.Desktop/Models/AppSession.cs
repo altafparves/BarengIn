@@ -63,6 +63,50 @@ public static class AppSession
         InitializeAdminStateIfNeeded();
     }
 
+    /// <summary>
+    /// Switches a student account between riding and driving without signing out.
+    /// Keeps the same identity, profile and verification status.
+    /// </summary>
+    public static bool SwitchRole(string role)
+    {
+        var user = CurrentUser;
+        if (user is null || Role == "Admin" || role is not ("Passenger" or "Driver") || role == Role)
+        {
+            return false;
+        }
+
+        var next = UserRepository.BuildUserForRole(
+            user.Niu,
+            user.FullName,
+            user.Email,
+            "session-hash",
+            user.PhoneNumber,
+            role,
+            verified: user.Status == BarengIn.Domain.Enums.VerificationStatus.Verified);
+        next.SetVerificationStatus(user.Status);
+        if (user.IsSuspended)
+        {
+            next.Suspend(user.SuspensionReason);
+        }
+
+        string keepStatus = VerificationStatus;
+        SignIn(next, Faculty, Hobbies, Bio);
+        VerificationStatus = keepStatus;
+        if (AppDb.IsAvailable)
+        {
+            try
+            {
+                AppDb.Users.EnsureRiderAndDriver(Nim);
+            }
+            catch
+            {
+                // The switch still works for this session.
+            }
+        }
+
+        return true;
+    }
+
     public static void SignIn(string nim, string role)
     {
         Nim = nim.Trim();
@@ -94,6 +138,7 @@ public static class AppSession
         SeededDriverTrip = null;
         OfflineVehicle = null;
         Logic.DemandLogic.ResetOffline();
+        Logic.ChatLogic.ResetOffline();
 
         if (CurrentUser is Driver driver && !AppDb.IsAvailable)
         {
@@ -188,5 +233,6 @@ public static class AppSession
         PassengerTrips = new List<MyTrip>();
         DismissedTrips = new HashSet<int>();
         Logic.DemandLogic.ResetOffline();
+        Logic.ChatLogic.ResetOffline();
     }
 }

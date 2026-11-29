@@ -100,6 +100,7 @@ public sealed class DemandRepository
     public int CreateBooking(string passengerNim, string pickupAddress, string facultyName, DateTime departure, int seats, decimal fare)
     {
         var (lat, lng) = RouteApiService.ResolveAreaCoordinates(pickupAddress);
+        (lat, lng) = GeoMath.RoughArea(lat, lng);
         using var conn = Open();
         using var tx = conn.BeginTransaction();
         if (UserId(conn, tx, passengerNim) is not int uid)
@@ -216,8 +217,11 @@ public sealed class DemandRepository
     /// A driver accepts a booking. In one transaction this creates the driver's trip from the rider's pickup
     /// to their destination, adds the rider to it as an accepted request (so the usual My trip flow takes
     /// over: Accepted, On the way, Completed) and marks the booking matched.
-    /// Returns the new ride id, or 0 if someone else got there first, or the driver is the rider.
+    /// Returns the new ride id, 0 if someone else got there first or the driver is the rider, or
+    /// <see cref="TooManySeats"/> when the booking needs more seats than the driver's car has.
     /// </summary>
+    public const int TooManySeats = -2;
+
     public int AcceptBooking(int bookingId, string driverNim)
     {
         using var conn = Open();
@@ -276,6 +280,11 @@ public sealed class DemandRepository
         {
             capCmd.Parameters.AddWithValue("v", vehicleId);
             capacity = capCmd.ExecuteScalar() is short c ? c : 4;
+        }
+
+        if (seats > capacity)
+        {
+            return TooManySeats;
         }
 
         int rideId;
@@ -343,6 +352,7 @@ public sealed class DemandRepository
     public bool SetDriverLocation(string driverNim, string area, bool isOnline = true)
     {
         var (lat, lng) = RouteApiService.ResolveAreaCoordinates(area);
+        (lat, lng) = GeoMath.RoughArea(lat, lng);
         using var conn = Open();
         if (UserId(conn, null, driverNim) is not int uid)
         {
@@ -411,7 +421,7 @@ public sealed class DemandRepository
             FROM pos
             JOIN users u ON u.user_id = pos.driver_id
             LEFT JOIN driver d ON d.user_id = u.user_id
-            WHERE u.role = 'driver'
+            WHERE u.role <> 'admin'
             ORDER BY u.full_name;", conn);
         cmd.Parameters.AddWithValue("since", (now ?? DateTime.Now).AddHours(-2));
         using var r = cmd.ExecuteReader();

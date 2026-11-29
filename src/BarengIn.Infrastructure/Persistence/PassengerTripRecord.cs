@@ -15,4 +15,5 @@ public sealed record PassengerTripRecord(
     decimal CostPerSeat,
     string RequestStatus,
     string RideStatus,
-    short? MyRating);
+    short? MyRating,
+    string DriverNim = "");

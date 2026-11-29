@@ -245,7 +245,7 @@ public class ScreenBehaviorTests
             Assert.True(users.Register("Rani Live", $"up1.{suffix}@ugm.ac.id", $"082{suffix}", "pw123", pax1Nim, "MIPA", "Passenger"));
             Assert.True(users.Register("Budi Live", $"up2.{suffix}@ugm.ac.id", $"083{suffix}", "pw123", pax2Nim, "Medicine", "Passenger"));
 
-            int rideId = rides.InsertRide(driverNim, "Seturan", "Engineering (FT)", DateTime.Today.AddHours(8), 1, 5000m);
+            int rideId = rides.InsertRide(driverNim, "Seturan", "Engineering (FT)", DateTime.Today.AddDays(1).AddHours(8), 1, 5000m);
             Assert.True(rideId > 0);
             int req1Id = rides.InsertRequest(rideId, pax1Nim, "Jakal Km 5");
             int req2Id = rides.InsertRequest(rideId, pax2Nim, "Condongcatur");
@@ -277,21 +277,21 @@ public class ScreenBehaviorTests
 
             var refreshedTrip = Assert.Single(driverWindow.Find<ListBox>("lvTrips").ItemsSource!.Cast<TripRow>(), t => t.DbRideId == rideId);
             Assert.Equal(0, refreshedTrip.Seats);
-            var afterApprove = driverWindow.Find<ListBox>("lvRequests").ItemsSource!.Cast<RequestItem>().ToList();
+            var afterApprove = AppSession.DriverRequests.ToList();
             Assert.Single(afterApprove, r => r.Status == "Approved");
             Assert.Single(afterApprove, r => r.Status == "Pending");
 
             // Clicking Refresh preserves DB state.
             driverWindow.Click("btnRefresh");
             driverWindow.Layout();
-            var afterRefresh = driverWindow.Find<ListBox>("lvRequests").ItemsSource!.Cast<RequestItem>().ToList();
+            var afterRefresh = AppSession.DriverRequests.ToList();
             Assert.Single(afterRefresh, r => r.Status == "Approved");
             Assert.Single(afterRefresh, r => r.Status == "Pending");
 
             // Reject remaining pending request -> DB updates status to rejected and keeps seats at 0.
             driverWindow.FindButton("Reject").Press();
             driverWindow.Layout();
-            var afterReject = driverWindow.Find<ListBox>("lvRequests").ItemsSource!.Cast<RequestItem>().ToList();
+            var afterReject = AppSession.DriverRequests.ToList();
             Assert.Single(afterReject, r => r.Status == "Approved");
             Assert.Single(afterReject, r => r.Status == "Rejected");
             Assert.Equal(0, Assert.Single(driverWindow.Find<ListBox>("lvTrips").ItemsSource!.Cast<TripRow>(), t => t.DbRideId == rideId).Seats);
@@ -480,12 +480,12 @@ public class ScreenBehaviorTests
         var admin = new AdminWindow();
 
         Assert.True(login.CanResize);
-        Assert.Equal(340, login.MinWidth);
-        Assert.Equal(430, login.MinHeight);
+        Assert.Equal(360, login.MinWidth);
+        Assert.Equal(640, login.MinHeight);
 
         Assert.True(register.CanResize);
-        Assert.Equal(380, register.MinWidth);
-        Assert.Equal(600, register.MinHeight);
+        Assert.Equal(360, register.MinWidth);
+        Assert.Equal(640, register.MinHeight);
 
         Assert.True(profile.CanResize);
         Assert.Equal(400, profile.MinWidth);
@@ -547,7 +547,7 @@ public class ScreenBehaviorTests
         Assert.Equal($"{initialPendingCount} pending", adminWindow.Find<TextBlock>("lblPendingKtms").Text);
 
         // Verify first pending user (Nadia)
-        adminWindow.FindButton("Verify KTM").Press();
+        adminWindow.Click("btnVerifySelected");
         adminWindow.Layout();
         Assert.Equal("Verified", nadiaItem.Status);
         Assert.Equal($"{initialPendingCount - 1} pending", adminWindow.Find<TextBlock>("lblPendingKtms").Text);
@@ -558,12 +558,12 @@ public class ScreenBehaviorTests
         Assert.True(verifiedNadia!.IsVerified());
 
         // Reject next pending user
-        adminWindow.FindButton("Reject").Press();
+        adminWindow.Click("btnRejectSelected");
         adminWindow.Layout();
         Assert.Equal($"{initialPendingCount - 2} pending", adminWindow.Find<TextBlock>("lblPendingKtms").Text);
 
         // Suspend a user
-        adminWindow.FindButton("Suspend").Press();
+        adminWindow.Click("btnSuspendSelected");
         adminWindow.Layout();
         Assert.Contains(users, u => u.Status == "Suspended");
 

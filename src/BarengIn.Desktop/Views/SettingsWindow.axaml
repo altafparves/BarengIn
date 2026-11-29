@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BarengIn.Desktop.Views.SettingsWindow"
+        Title="BarengIn - Settings"
+        Width="400" Height="820"
+        MinWidth="360" MinHeight="640"
+        CanResize="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}">
+
+    <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" Margin="16,14,16,8" ColumnDefinitions="Auto,10,*">
+            <Button x:Name="btnBack" Classes="secondary" Content="Back" Height="34" Click="btnBack_Click" />
+            <TextBlock Grid.Column="2" Classes="screenTitle" Text="Settings" VerticalAlignment="Center" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Margin="16,4,16,24">
+                <!-- Account -->
+                <Border Classes="mcard">
+                    <Grid ColumnDefinitions="Auto,12,*">
+                        <Border Classes="avatar" Width="48" Height="48" CornerRadius="24">
+                            <TextBlock x:Name="lblInitials" FontSize="17" />
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                            <TextBlock x:Name="lblName" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="lblNim" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Button x:Name="btnProfile" Classes="secondary" Content="Edit profile" HorizontalAlignment="Stretch" Height="46" Click="btnProfile_Click" />
+
+                <!-- Ride or drive -->
+                <Border x:Name="bdrMode" Classes="mcard">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Ride or drive" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock x:Name="lblMode" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,8,*">
+                            <ToggleButton x:Name="tglRider" Classes="segment" Content="Rider" HorizontalAlignment="Stretch" Height="42" Click="tglRider_Click" />
+                            <ToggleButton x:Name="tglDriver" Grid.Column="2" Classes="segment" Content="Driver" HorizontalAlignment="Stretch" Height="42" Click="tglDriver_Click" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Appearance -->
+                <Border Classes="mcard">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Appearance" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Classes="muted" FontSize="12.5" TextWrapping="Wrap" Text="System follows your computer's light or dark setting." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,8,*,8,*">
+                            <ToggleButton x:Name="tglLight" Classes="segment" Content="Light" HorizontalAlignment="Stretch" Height="42" Click="tglTheme_Click" />
+                            <ToggleButton x:Name="tglDark" Grid.Column="2" Classes="segment" Content="Dark" HorizontalAlignment="Stretch" Height="42" Click="tglTheme_Click" />
+                            <ToggleButton x:Name="tglSystem" Grid.Column="4" Classes="segment" Content="System" HorizontalAlignment="Stretch" Height="42" Click="tglTheme_Click" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Button x:Name="btnLogout" Classes="danger" Content="Log out" HorizontalAlignment="Stretch" Height="46" Click="btnLogout_Click" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

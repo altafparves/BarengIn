@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using BarengIn.Desktop.Logic;
 using BarengIn.Desktop.Models;
 using BarengIn.Domain;
 using BarengIn.Domain.Enums;
@@ -14,6 +15,11 @@ public partial class AdminWindow : Window
     private int totalSharedRides = 47;
     private double totalCo2Kg = 56.4;
     private readonly ObservableCollection<AdminUserItem> pendingQueue = new();
+    private readonly ObservableCollection<AdminUserItem> filteredUsers = new();
+    private readonly ObservableCollection<ReportItem> reports = new();
+    private string usersFilter = "Pending";
+    private AdminUserItem? reviewItem;
+    private TabItem? personReturnTab;
     private Bitmap? previewBitmap;
 
     public AdminWindow()
@@ -22,14 +28,22 @@ public partial class AdminWindow : Window
         lblWelcome.Text = $"Hi, {AppSession.Name} ({AppSession.Role})";
 
         AppSession.InitializeAdminStateIfNeeded();
-        lvUsers.ItemsSource = AppSession.AdminUsers;
+        lvUsers.ItemsSource = filteredUsers;
         lvLeaderboard.ItemsSource = AppSession.Leaderboard;
         lvQueue.ItemsSource = pendingQueue;
+        lvReports.ItemsSource = reports;
 
         ReloadFromDatabaseIfAvailable();
         UpdateKpiCardsAndReportBanner();
         RebuildQueue(null);
+        LoadReports();
     }
+
+    /// <summary>The student shown on the KTM review page (the next pending one until the admin taps someone).</summary>
+    public AdminUserItem? ReviewItem => reviewItem;
+
+    /// <summary>Which Users list is showing: Pending, Verified or All.</summary>
+    public string UsersFilter => usersFilter;
 
     protected override void OnClosed(EventArgs e)
     {
@@ -39,9 +53,9 @@ public partial class AdminWindow : Window
         base.OnClosed(e);
     }
 
-    private AdminUserItem? SelectedReview => lvQueue.SelectedItem as AdminUserItem;
+    private AdminUserItem? SelectedReview => reviewItem;
 
-    /// <summary>Refills the pending queue and keeps (or moves) the selection to a pending student.</summary>
+    /// <summary>Refills the pending queue and the Users list, and picks the student the review page shows next.</summary>
     private void RebuildQueue(AdminUserItem? preferred)
     {
         pendingQueue.Clear();
@@ -54,17 +68,89 @@ public partial class AdminWindow : Window
         lblQueueCount.Text = pendingQueue.Count == 1 ? "1 waiting" : $"{pendingQueue.Count} waiting";
         lblUsersBadge.Text = AppSession.AdminUsers.Count.ToString();
         lblQueueEmpty.IsVisible = pendingQueue.Count == 0;
+        RebuildUsers();
 
         AdminUserItem? next = preferred is not null && pendingQueue.Contains(preferred)
             ? preferred
             : pendingQueue.FirstOrDefault();
-        lvQueue.SelectedItem = next;
+        reviewItem = next;
         ShowReview(next);
+    }
+
+    private void RebuildUsers()
+    {
+        filteredUsers.Clear();
+        foreach (var u in AppSession.AdminUsers.Where(u => usersFilter switch
+                 {
+                     "Pending" => u.IsPending,
+                     "Verified" => u.IsVerified,
+                     _ => true,
+                 }))
+        {
+            filteredUsers.Add(u);
+        }
+
+        tglUsersPending.IsChecked = usersFilter == "Pending";
+        tglUsersVerified.IsChecked = usersFilter == "Verified";
+        tglUsersAll.IsChecked = usersFilter == "All";
+        tglUsersPending.Content = $"Pending ({AppSession.AdminUsers.Count(u => u.IsPending)})";
+        tglUsersVerified.Content = $"Verified ({AppSession.AdminUsers.Count(u => u.IsVerified)})";
+        tglUsersAll.Content = $"All ({AppSession.AdminUsers.Count})";
+        lblUsersEmpty.Text = usersFilter switch
+        {
+            "Pending" => "Nobody is waiting for KTM review.",
+            "Verified" => "No verified students yet.",
+            _ => "No students yet.",
+        };
+        lblUsersEmpty.IsVisible = filteredUsers.Count == 0;
+    }
+
+    public void ShowUsers(string filter)
+    {
+        usersFilter = filter;
+        RebuildUsers();
+    }
+
+    private void tglUsersFilter_Click(object? sender, RoutedEventArgs e)
+    {
+        string filter = sender == tglUsersVerified ? "Verified" : sender == tglUsersAll ? "All" : "Pending";
+        ShowUsers(filter);
+    }
+
+    /// <summary>Opens one student's page (KTM, details, actions). Back returns to the tab it came from.</summary>
+    public void OpenPerson(AdminUserItem item)
+    {
+        if (tabMain.SelectedItem is TabItem current && current != tabPerson)
+        {
+            personReturnTab = current;
+        }
+
+        reviewItem = item;
+        ShowReview(item);
+        tabMain.SelectedItem = tabPerson;
     }
 
     private void lvQueue_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        ShowReview(SelectedReview);
+        if (lvQueue.SelectedItem is AdminUserItem item)
+        {
+            lvQueue.SelectedItem = null;
+            OpenPerson(item);
+        }
+    }
+
+    private void lvUsers_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (lvUsers.SelectedItem is AdminUserItem item)
+        {
+            lvUsers.SelectedItem = null;
+            OpenPerson(item);
+        }
+    }
+
+    private void btnPersonBack_Click(object? sender, RoutedEventArgs e)
+    {
+        tabMain.SelectedItem = personReturnTab ?? tabKtm;
     }
 
     private void ShowReview(AdminUserItem? item)
@@ -81,6 +167,7 @@ public partial class AdminWindow : Window
             return;
         }
 
+        lblPersonTitle.Text = item.IsPending ? "KTM review" : "Student";
         lblReviewInitials.Text = item.Initials;
         lblReviewName.Text = item.FullName;
         lblReviewStatus.Text = item.Status;
@@ -140,14 +227,6 @@ public partial class AdminWindow : Window
     private void imgKtm_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (SelectedReview is { } item)
-        {
-            OpenKtmViewer(item);
-        }
-    }
-
-    private void btnViewKtm_Click(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is AdminUserItem item)
         {
             OpenKtmViewer(item);
         }
@@ -302,6 +381,12 @@ public partial class AdminWindow : Window
         item.Status = uiStatus;
         UpdateKpiCardsAndReportBanner();
         RebuildQueue(null);
+        if (reviewItem is null)
+        {
+            // Queue is empty: keep showing this student with their new status.
+            reviewItem = item;
+            ShowReview(item);
+        }
     }
 
     private void Suspend(AdminUserItem item)
@@ -327,15 +412,78 @@ public partial class AdminWindow : Window
         item.Status = "Suspended";
         UpdateKpiCardsAndReportBanner();
         RebuildQueue(null);
+        reviewItem = item;
+        ShowReview(item);
     }
 
-    private void btnSuspendUser_Click(object? sender, RoutedEventArgs e)
+    // ---- Reports ----
+
+    private void LoadReports()
     {
-        if ((sender as Control)?.DataContext is AdminUserItem item)
+        reports.Clear();
+        try
         {
-            Suspend(item);
+            foreach (var r in ReportLogic.LoadAll())
+            {
+                reports.Add(r);
+            }
+        }
+        catch
+        {
+            // Reports are optional; keep the rest of the admin screen working.
+        }
+
+        UpdateReportsSummary();
+    }
+
+    private void UpdateReportsSummary()
+    {
+        int open = reports.Count(r => r.IsOpen);
+        lblReportsBadge.Text = open.ToString();
+        bdrReportsBadge.IsVisible = open > 0;
+        lblReportsCount.Text = open switch
+        {
+            0 when reports.Count == 0 => "Nothing reported yet",
+            0 => "No open reports",
+            1 => "1 open report",
+            _ => $"{open} open reports",
+        };
+        lblReportsEmpty.IsVisible = reports.Count == 0;
+    }
+
+    private void SetReportStatus(object? sender, string status)
+    {
+        if ((sender as Control)?.DataContext is ReportItem item)
+        {
+            try
+            {
+                ReportLogic.SetStatus(item, status);
+            }
+            catch
+            {
+                return;
+            }
+
+            UpdateReportsSummary();
         }
     }
+
+    private void btnReportInvestigate_Click(object? sender, RoutedEventArgs e) => SetReportStatus(sender, "investigating");
+
+    private void btnReportResolve_Click(object? sender, RoutedEventArgs e) => SetReportStatus(sender, "resolved");
+
+    private void btnReportDismiss_Click(object? sender, RoutedEventArgs e) => SetReportStatus(sender, "dismissed");
+
+    private void btnReportOpenUser_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ReportItem report
+            && AppSession.AdminUsers.FirstOrDefault(u => u.Nim.Equals(report.ReportedNim, StringComparison.OrdinalIgnoreCase)) is { } user)
+        {
+            OpenPerson(user);
+        }
+    }
+
+    private void btnRefreshReports_Click(object? sender, RoutedEventArgs e) => LoadReports();
 
     private async void btnGenerateReport_Click(object? sender, RoutedEventArgs e)
     {
@@ -351,14 +499,10 @@ public partial class AdminWindow : Window
         RebuildQueue(keep);
     }
 
-    private void btnProfile_Click(object? sender, RoutedEventArgs e)
+    private void btnSettings_Click(object? sender, RoutedEventArgs e)
     {
-        Navigator.Go<ProfileWindow>(this);
+        Navigator.Go<SettingsWindow>(this);
     }
 
-    private void btnLogout_Click(object? sender, RoutedEventArgs e)
-    {
-        Navigator.Logout(this);
-    }
 }
 

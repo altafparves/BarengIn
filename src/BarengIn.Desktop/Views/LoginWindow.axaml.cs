@@ -79,6 +79,15 @@ public partial class LoginWindow : Window
             return;
         }
 
+        // Suspended accounts and rejected KTMs can no longer sign in.
+        if (AppDb.IsAvailable && (user.IsSuspended || user.Status == BarengIn.Domain.Enums.VerificationStatus.Rejected))
+        {
+            await MessageBox.Show(this, user.IsSuspended
+                ? "This account has been suspended by a BarengIn admin. Please contact an admin."
+                : "Your KTM was rejected, so this account can't sign in. Please contact a BarengIn admin.");
+            return;
+        }
+
         // Polymorphism: same call, different result depending on the real class.
         AppSession.SignIn(user, faculty, hobbies, bio);
         Navigator.GoHome(this);

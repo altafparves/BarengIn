@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BarengIn.Desktop.Views.ReportWindow"
+        Title="BarengIn - Report a problem"
+        Width="400" Height="820"
+        MinWidth="360" MinHeight="640"
+        CanResize="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}">
+
+    <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" Margin="16,14,16,8" ColumnDefinitions="Auto,10,*">
+            <Button x:Name="btnBack" Classes="secondary" Content="Back" Height="34" Click="btnBack_Click" />
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                <TextBlock Classes="screenTitle" Text="Report a problem" />
+                <TextBlock x:Name="lblAbout" Classes="muted" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Margin="16,4,16,24">
+                <Border Classes="mcard">
+                    <StackPanel Spacing="12">
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="What happened?" />
+                            <ComboBox x:Name="cbReason" HorizontalAlignment="Stretch" SelectedIndex="0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="fieldLabel" Text="Details (optional)" />
+                            <TextBox x:Name="tbDetails" AcceptsReturn="True" TextWrapping="Wrap" Height="120" MaxLength="500"
+                                     PlaceholderText="When and where it happened, and anything the admin should know." />
+                        </StackPanel>
+                        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                   Text="A campus admin reviews every report. The other person isn't told who reported them." />
+                        <Button x:Name="btnSubmit" Classes="danger" Content="Send report" Height="46" HorizontalAlignment="Stretch" Click="btnSubmit_Click" />
+                        <TextBlock x:Name="lblResult" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource HeadingBrush}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

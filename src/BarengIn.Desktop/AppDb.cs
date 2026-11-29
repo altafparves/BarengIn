@@ -21,6 +21,83 @@ public static class AppDb
 
     private static bool? cachedAvailable;
 
+    public const string GoogleMapsKeyName = "BARENGIN_GOOGLE_MAPS_KEY";
+
+    static AppDb()
+    {
+        RouteApiService.GoogleMapsKeyProvider = () => GoogleMapsKey;
+    }
+
+    /// <summary>
+    /// Google Maps API key from the BARENGIN_GOOGLE_MAPS_KEY environment variable, or the same name in a
+    /// .env.local / .env file (searched upward from the working folder and the app folder). Null when not set,
+    /// in which case maps and place search use OpenStreetMap.
+    /// </summary>
+    public static string? GoogleMapsKey
+    {
+        get
+        {
+            string? env = Environment.GetEnvironmentVariable(GoogleMapsKeyName);
+            if (!string.IsNullOrWhiteSpace(env))
+            {
+                return env.Trim();
+            }
+
+            cachedDotEnvMapsKey ??= TryLoadDotEnvValue(GoogleMapsKeyName, Directory.GetCurrentDirectory())
+                ?? TryLoadDotEnvValue(GoogleMapsKeyName, AppContext.BaseDirectory)
+                ?? "";
+            return cachedDotEnvMapsKey.Length == 0 ? null : cachedDotEnvMapsKey;
+        }
+    }
+
+    private static string? cachedDotEnvMapsKey;
+
+    /// <summary>Reads KEY=value from the nearest .env.local or .env, walking up to six folders from startDir.</summary>
+    public static string? TryLoadDotEnvValue(string key, string? startDir)
+    {
+        try
+        {
+            string? dir = startDir;
+            for (int depth = 0; depth < 6 && !string.IsNullOrWhiteSpace(dir); depth++)
+            {
+                foreach (string fileName in new[] { ".env.local", ".env" })
+                {
+                    string candidate = Path.Combine(dir, fileName);
+                    if (!File.Exists(candidate))
+                    {
+                        continue;
+                    }
+
+                    foreach (string rawLine in File.ReadAllLines(candidate))
+                    {
+                        string line = rawLine.Trim();
+                        if (line.StartsWith("export ", StringComparison.Ordinal))
+                        {
+                            line = line[7..].TrimStart();
+                        }
+
+                        if (line.StartsWith(key + "=", StringComparison.Ordinal))
+                        {
+                            string val = line[(key.Length + 1)..].Trim().Trim('"').Trim('\'');
+                            if (!string.IsNullOrWhiteSpace(val))
+                            {
+                                return val;
+                            }
+                        }
+                    }
+                }
+
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+        }
+        catch
+        {
+            // Unreadable .env files are ignored.
+        }
+
+        return null;
+    }
+
     /// <summary>Why the last connection attempt failed, or null when connected or not configured.</summary>
     public static string? LastConnectionError { get; private set; }
 
@@ -141,6 +218,10 @@ public static class AppDb
 
     public static DemandRepository Demand => new DemandRepository(new Database(ConnectionString));
 
+    public static ReportRepository Reports => new ReportRepository(new Database(ConnectionString));
+
+    public static MessageRepository Messages => new MessageRepository(new Database(ConnectionString));
+
     public static Func<string, string, CancellationToken, Task<RouteEstimate>> RouteEstimator { get; set; } =
         EstimateRouteWithDefaultServiceAsync;
 
@@ -181,7 +262,20 @@ public static class AppDb
 
         if (IsAvailable)
         {
-            return Users.Authenticate(nim, password, selectedRole, out facultyName, out hobbies, out bio);
+            var dbUser = Users.Authenticate(nim, password, selectedRole, out facultyName, out hobbies, out bio);
+            if (dbUser is not null && !selectedRole.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    Users.EnsureRiderAndDriver(dbUser.Niu);
+                }
+                catch
+                {
+                    // Older rows without the second role still work for the role they have.
+                }
+            }
+
+            return dbUser;
         }
 
         string trimmedNim = (nim ?? string.Empty).Trim();

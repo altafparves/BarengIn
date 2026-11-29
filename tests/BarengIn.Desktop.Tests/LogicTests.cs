@@ -296,7 +296,7 @@ public class LogicTests
             Assert.True(users.Register("Budi Passenger", $"px2.{suffix}@ugm.ac.id", $"083{suffix}", "pw123", pax2Nim, "Medicine", "Passenger"));
 
             // Insert 1 driver ride with 1 seat to test both normal decrement and overbooking protection.
-            int rideId = rides.InsertRide(driverNim, "Seturan", "Engineering (FT)", DateTime.Today.AddHours(8), 1, 5000m);
+            int rideId = rides.InsertRide(driverNim, "Seturan", "Engineering (FT)", DateTime.Today.AddDays(1).AddHours(8), 1, 5000m);
             Assert.True(rideId > 0);
 
             var driverRides = rides.GetDriverRides(driverNim);

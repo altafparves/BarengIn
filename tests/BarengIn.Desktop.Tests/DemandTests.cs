@@ -50,8 +50,12 @@ public class DemandTests
         Assert.Equal(110.3775, GeoMath.PixelXToLon(GeoMath.LonToPixelX(110.3775, 15), 15), 6);
         Assert.Equal(-7.7702, GeoMath.PixelYToLat(GeoMath.LatToPixelY(-7.7702, 15), 15), 6);
 
-        Assert.Equal("350 m", GeoMath.DistanceText(0.34));
-        Assert.Equal("2.5 km", GeoMath.DistanceText(2.46));
+        Assert.Equal("under 1 km", GeoMath.DistanceText(0.34));
+        Assert.Equal("about 1 km", GeoMath.DistanceText(0.9));
+        var rough = GeoMath.RoughArea(-7.76043, 110.37114);
+        Assert.Equal(GeoMath.RoughArea(-7.7601, 110.3709), rough); // nearby points share one area
+        Assert.True(GeoMath.DistanceKm(-7.76043, 110.37114, rough.Lat, rough.Lon) < 0.4);
+        Assert.Equal("about 2 km", GeoMath.DistanceText(2.46));
 
         // Points far apart need a lower zoom than points close together.
         int near = GeoMath.FitZoom(new[] { (-7.7604, 110.3711), (ft.Lat, ft.Lon) }, 500, 400);
@@ -146,7 +150,7 @@ public class DemandTests
 
         Assert.Equal(3, driver.OpenBookings.Count);
         Assert.True(driver.Find<Border>("bdrBookingsBadge").IsVisible);
-        Assert.Equal("3", driver.Find<TextBlock>("bdrBookingsBadgeText").Text);
+        Assert.Equal("6", driver.Find<TextBlock>("bdrBookingsBadgeText").Text); // 3 riders asking to join + 3 bookings
         Assert.StartsWith("3 riders are looking for a ride", driver.Find<TextBlock>("lblDemand").Text);
 
         driver.Find<TextBox>("tbDriverArea").Text = "Pogung Lor";
@@ -188,6 +192,53 @@ public class DemandTests
         var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
         Assert.InRange(map.LastZoom, 12, 16);
+    }
+
+    [AvaloniaFact]
+    public void MapView_CanBeDraggedZoomedAndResized()
+    {
+        var window = new Window { Width = 400, Height = 800 };
+        var map = new MapView
+        {
+            Height = 320,
+            Markers = new[] { new MapMarker(-7.7604, 110.3711, MapMarkerKind.Me, "You", "Pogung") },
+        };
+        window.Content = new StackPanel { Children = { map } };
+        window.Show();
+        window.CaptureRenderedFrame();
+        int fitted = map.LastZoom;
+        Assert.False(map.IsMovedByUser);
+
+        // Drag with the mouse.
+        window.MouseDown(new Avalonia.Point(150, 150), Avalonia.Input.MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(110, 190));
+        window.MouseUp(new Avalonia.Point(110, 190), Avalonia.Input.MouseButton.Left);
+        Assert.Equal(new Avalonia.Point(40, -40), map.Pan);
+
+        // Zoom in with the wheel and the + button, out with -; pan scales with zoom.
+        window.MouseWheel(new Avalonia.Point(150, 150), new Avalonia.Vector(0, 1));
+        window.CaptureRenderedFrame();
+        Assert.Equal(fitted + 1, map.LastZoom);
+        Assert.Equal(new Avalonia.Point(80, -80), map.Pan);
+        map.ZoomOut();
+        window.CaptureRenderedFrame();
+        Assert.Equal(fitted, map.LastZoom);
+
+        // Drag the grip at the bottom to make it taller, within limits.
+        double bottom = map.Bounds.Height - 6;
+        window.MouseDown(new Avalonia.Point(200, bottom), Avalonia.Input.MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(200, bottom + 150));
+        window.MouseUp(new Avalonia.Point(200, bottom + 150), Avalonia.Input.MouseButton.Left);
+        Assert.Equal(470, map.Height);
+        map.ResizeTo(5000);
+        Assert.Equal(MapView.MaxMapHeight, map.Height);
+
+        // New results frame the markers again.
+        map.Markers = new[] { new MapMarker(-7.7653, 110.3725, MapMarkerKind.Me, "You") };
+        Assert.False(map.IsMovedByUser);
+        map.PanBy(10, 10);
+        map.ResetView();
+        Assert.False(map.IsMovedByUser);
     }
 
     [Fact]
