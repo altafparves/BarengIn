@@ -8,6 +8,8 @@ public sealed class Database
 
     public Database(string connectionString) => this.connectionString = NormalizeConnectionString(connectionString);
 
+    public string ConnectionString => connectionString;
+
     public NpgsqlConnection Open()
     {
         var conn = new NpgsqlConnection(connectionString);

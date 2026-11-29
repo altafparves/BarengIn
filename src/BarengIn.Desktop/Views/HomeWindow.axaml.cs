@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using BarengIn.Desktop.Controls;
 using BarengIn.Desktop.Logic;
 using BarengIn.Desktop.Models;
 using BarengIn.Domain;
 using BarengIn.Domain.ValueObjects;
+using BarengIn.Infrastructure.Persistence;
 using BarengIn.Infrastructure.Services;
 
 namespace BarengIn.Desktop.Views;
@@ -17,6 +19,9 @@ public partial class HomeWindow : Window
     private readonly DispatcherTimer tripPoll;
     private MyTrip? currentTrip;
     private int nextOfflineRequestId = -1;
+    private readonly DispatcherTimer bookingPoll;
+    private MyBooking? currentBooking;
+    private List<NearbyDriverItem> nearbyDrivers = new();
 
     public HomeWindow()
     {
@@ -43,6 +48,239 @@ public partial class HomeWindow : Window
             }
         };
         tripPoll.Start();
+
+        RefreshBooking();
+        UpdateMap(null, AppSession.Faculty);
+
+        // While a booking is searching, check every 10 s whether a driver accepted it.
+        bookingPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        bookingPoll.Tick += (_, _) =>
+        {
+            if (AppDb.IsAvailable && currentBooking is not null)
+            {
+                RefreshBooking();
+            }
+        };
+        bookingPoll.Start();
+    }
+
+    /// <summary>The booking shown on the "Finding a driver" card, or null when there is none.</summary>
+    public MyBooking? CurrentBooking => currentBooking;
+
+    /// <summary>Drivers currently listed under "Drivers nearby", nearest first.</summary>
+    public IReadOnlyList<NearbyDriverItem> NearbyDrivers => nearbyDrivers;
+
+    private static string ShortPlace(string name)
+    {
+        int open = name.IndexOf('(');
+        int close = name.IndexOf(')');
+        if (open >= 0 && close > open)
+        {
+            return name[(open + 1)..close];
+        }
+
+        return name.Length > 22 ? name[..22] + "…" : name;
+    }
+
+    /// <summary>
+    /// Redraws the map: the rider's pickup with a 3 km "nearby" circle, the destination, and drivers
+    /// sorted by distance in the list next to it.
+    /// </summary>
+    public void UpdateMap(string? origin, string faculty)
+    {
+        var positions = DemandLogic.DriverPositions();
+        var dest = RouteApiService.GetFacultyCoordinates(faculty);
+        var markers = new List<MapMarker> { new(dest.Lat, dest.Lon, MapMarkerKind.Destination, ShortPlace(faculty)) };
+
+        if (string.IsNullOrWhiteSpace(origin))
+        {
+            nearbyDrivers = DemandLogic.NearbyDrivers(dest.Lat, dest.Lon, positions, AppSession.Nim);
+            lblProximity.Text = "Enter your pickup area and press Find rides to see drivers near you.";
+            mapView.RadiusKm = 0;
+        }
+        else
+        {
+            var me = RouteApiService.ResolveAreaCoordinates(origin);
+            nearbyDrivers = DemandLogic.NearbyDrivers(me.Lat, me.Lon, positions, AppSession.Nim);
+            markers.Add(new MapMarker(me.Lat, me.Lon, MapMarkerKind.Me, "You", ShortPlace(origin)));
+            lblProximity.Text = DemandLogic.ProximitySummary(nearbyDrivers);
+            mapView.RadiusKm = DemandLogic.NearbyRadiusKm;
+        }
+
+        // Only drivers reasonably close go on the map, so it stays zoomed in on the rider.
+        markers.AddRange(nearbyDrivers
+            .Where(d => string.IsNullOrWhiteSpace(origin) || d.DistanceKm <= DemandLogic.NearbyRadiusKm)
+            .Take(8)
+            .Select(d => new MapMarker(d.Lat, d.Lon, MapMarkerKind.Driver, d.Name,
+                string.IsNullOrWhiteSpace(origin) ? "" : GeoMath.DistanceText(d.DistanceKm))));
+        mapView.Markers = markers;
+        lvNearby.ItemsSource = nearbyDrivers;
+        if (currentBooking is not null)
+        {
+            lblBookingNearby.Text = DemandLogic.ProximitySummary(nearbyDrivers);
+        }
+    }
+
+    private void chkBookFree_Changed(object? sender, RoutedEventArgs e)
+    {
+        bool free = chkBookFree.IsChecked == true;
+        nudOffer.IsEnabled = !free;
+        if (free)
+        {
+            nudOffer.Value = 0;
+        }
+        else if ((nudOffer.Value ?? 0) == 0)
+        {
+            nudOffer.Value = 5000;
+        }
+    }
+
+    private async void btnBook_Click(object? sender, RoutedEventArgs e)
+    {
+        await BookRideAsync();
+    }
+
+    /// <summary>
+    /// Sends an on-demand booking: drivers nearby see it under "Ride bookings" and the first to accept
+    /// gets a trip with this rider already on it.
+    /// </summary>
+    public async Task<bool> BookRideAsync()
+    {
+        CancelAndClear(ref suggestCts);
+        bdrSuggestions.IsVisible = false;
+        string origin = (tbOrigin.Text ?? "").Trim();
+        if (origin == "")
+        {
+            await MessageBox.Show(this, "Please enter your pickup area first.");
+            return false;
+        }
+
+        string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
+        TimeSpan classStart = dtpTime.SelectedTime ?? TimeSpan.FromHours(8);
+        DateTime departure = DemandLogic.NextDeparture(classStart - TimeSpan.FromMinutes(30));
+        int seats = (int)(nudBookSeats.Value ?? 1);
+        decimal fare = chkBookFree.IsChecked == true ? 0 : nudOffer.Value ?? 0;
+
+        if (AppDb.IsAvailable)
+        {
+            try
+            {
+                if (AppDb.Demand.CreateBooking(AppSession.Nim, origin, faculty, departure, seats, fare) <= 0)
+                {
+                    await MessageBox.Show(this, "Could not send the booking. Please log in again and retry.");
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                await MessageBox.Show(this, "Could not reach the database, so the booking was not sent. Check your internet connection and try again.\n\n" + ex.Message);
+                return false;
+            }
+
+            RefreshBooking();
+        }
+        else
+        {
+            ShowBooking(DemandLogic.CreateOfflineBooking(origin, faculty, departure, seats, fare));
+        }
+
+        UpdateMap(origin, faculty);
+        tabResults.SelectedItem = tabMap;
+        return true;
+    }
+
+    /// <summary>Reloads the rider's open booking. When a driver has accepted it, the My trip card takes over.</summary>
+    public void RefreshBooking()
+    {
+        MyBooking? booking = DemandLogic.OfflineMyBooking;
+        if (AppDb.IsAvailable && !string.IsNullOrWhiteSpace(AppSession.Nim))
+        {
+            try
+            {
+                var rec = AppDb.Demand.GetActiveBooking(AppSession.Nim);
+                booking = rec is null ? null : new MyBooking
+                {
+                    BookingId = rec.BookingId,
+                    Pickup = rec.PickupAddress,
+                    Faculty = rec.Faculty,
+                    Departure = rec.Departure,
+                    Seats = rec.Seats,
+                    Fare = rec.Fare,
+                };
+            }
+            catch
+            {
+                return;
+            }
+        }
+
+        bool wasSearching = currentBooking is not null;
+        ShowBooking(booking);
+        if (wasSearching && booking is null)
+        {
+            // Accepted (or cancelled elsewhere): show the trip a driver created for it.
+            RefreshMyTrip();
+        }
+    }
+
+    private void ShowBooking(MyBooking? booking)
+    {
+        currentBooking = booking;
+        bdrBooking.IsVisible = booking is not null;
+        if (booking is null)
+        {
+            return;
+        }
+
+        lblBookingHeadline.Text = "Looking for a driver near " + booking.Pickup;
+        lblBookingSubline.Text = string.Join(" · ", new[]
+        {
+            "to " + booking.Faculty,
+            "pickup " + RideRepository.FormatDeparture(booking.Departure),
+            booking.Seats == 1 ? "1 seat" : booking.Seats + " seats",
+            booking.Fare <= 0 ? "free ride" : booking.FareText + " per seat",
+        });
+        lblBookingNearby.Text = DemandLogic.ProximitySummary(nearbyDrivers);
+    }
+
+    private void btnBookingRefresh_Click(object? sender, RoutedEventArgs e)
+    {
+        RefreshBooking();
+        UpdateMap(currentBooking?.Pickup ?? tbOrigin.Text, currentBooking?.Faculty ?? (cbFaculty.SelectedItem as string ?? Faculties.All[0]));
+    }
+
+    private async void btnCancelBooking_Click(object? sender, RoutedEventArgs e)
+    {
+        await CancelBookingAsync();
+    }
+
+    public async Task<bool> CancelBookingAsync()
+    {
+        if (currentBooking is null)
+        {
+            return false;
+        }
+
+        if (AppDb.IsAvailable)
+        {
+            try
+            {
+                AppDb.Demand.CancelBooking(currentBooking.BookingId, AppSession.Nim);
+            }
+            catch
+            {
+                await MessageBox.Show(this, "Could not reach the database, so the booking was not cancelled. Try again.");
+                return false;
+            }
+        }
+        else
+        {
+            DemandLogic.OfflineMyBooking = null;
+        }
+
+        currentBooking = null;
+        ShowBooking(null);
+        return true;
     }
 
     /// <summary>The trip currently shown on the "My trip" card, or null when the card is hidden.</summary>
@@ -203,6 +441,7 @@ public partial class HomeWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         tripPoll.Stop();
+        bookingPoll.Stop();
         CancelAndClear(ref routeCts);
         CancelAndClear(ref suggestCts);
         base.OnClosed(e);
@@ -292,6 +531,7 @@ public partial class HomeWindow : Window
         });
 
         string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
+        UpdateMap(selected.Title, faculty);
         await UpdateRoutePreviewAsync(selected.Title, faculty);
     }
 
@@ -323,7 +563,7 @@ public partial class HomeWindow : Window
                         r.Faculty,
                         r.Departs,
                         r.Seats,
-                        Display.Rupiah((int)r.Cost),
+                        Display.Fare((int)r.Cost),
                         r.RideId,
                         r.Origin,
                         r.DriverNim,
@@ -345,6 +585,7 @@ public partial class HomeWindow : Window
         }
 
         UpdateResultsHeader(faculty);
+        UpdateMap(origin, faculty);
 
         RefreshApprovedCo2FromDb();
         UpdateCo2Label();
@@ -367,7 +608,8 @@ public partial class HomeWindow : Window
     {
         if (lvRides.SelectedItem is RideRow ride)
         {
-            lblSelectedRide.Text = $"{ride.Driver} · {ride.Pickup} · departs {ride.Departs} · {ride.Cost} per seat";
+            string fare = ride.Cost == "Free" ? "free ride" : ride.Cost + " per seat";
+            lblSelectedRide.Text = $"{ride.Driver} · {ride.Pickup} · departs {ride.Departs} · {fare}";
         }
     }
 
