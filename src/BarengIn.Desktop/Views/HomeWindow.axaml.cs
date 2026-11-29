@@ -23,6 +23,10 @@ public partial class HomeWindow : Window
         cbFaculty.SelectedItem = AppSession.Faculty;
         RefreshApprovedCo2FromDb();
         UpdateCo2Label();
+        if (!AppDb.IsAvailable)
+        {
+            lblRouteInfo.Text = AppDb.StatusText;
+        }
     }
 
     private void RefreshApprovedCo2FromDb()
@@ -88,7 +92,7 @@ public partial class HomeWindow : Window
         bdrSuggestions.IsVisible = localMatches.Count > 0;
 
         CancelAndClear(ref suggestCts);
-        if (query.Length < 3 || localMatches.Count >= 5)
+        if (query.Length < 3)
         {
             return;
         }
@@ -236,16 +240,26 @@ public partial class HomeWindow : Window
 
         if (AppDb.IsAvailable && ride.RideId > 0)
         {
-            AppDb.Rides.InsertRequest(ride.RideId, AppSession.Nim, pickup);
+            try
+            {
+                if (AppDb.Rides.InsertRequest(ride.RideId, AppSession.Nim, pickup) <= 0)
+                {
+                    await MessageBox.Show(this, "Could not send the request. Please log in again and retry.");
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                await MessageBox.Show(this, "Could not reach the database, so the request was not sent. Check your internet connection and try again.\n\n" + ex.Message);
+                return;
+            }
+
             RefreshApprovedCo2FromDb();
         }
-        else if (!AppDb.IsAvailable)
-        {
-            AppSession.Co2Saved += RideLogic.Co2PerRequest;
-        }
 
+        // CO2 is never added on request: it only counts after the driver approves and the ride departs.
         UpdateCo2Label();
-        await MessageBox.Show(this, "Request sent to " + ride.Driver + ". Waiting for driver approval (CO2 saved updates once your ride is approved).");
+        await MessageBox.Show(this, "Request sent to " + ride.Driver + ". Waiting for driver approval. CO2 saved is added after the ride departs.");
     }
 
     private void btnProfile_Click(object? sender, RoutedEventArgs e)

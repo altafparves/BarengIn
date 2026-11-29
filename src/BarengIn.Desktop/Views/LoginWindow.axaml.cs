@@ -11,6 +11,21 @@ public partial class LoginWindow : Window
     public LoginWindow()
     {
         InitializeComponent();
+        Opened += async (_, _) => await RefreshDbStatusAsync();
+    }
+
+    private async Task RefreshDbStatusAsync()
+    {
+        string status = await Task.Run(() => AppDb.StatusText);
+        ShowDbStatus(status);
+    }
+
+    private void ShowDbStatus(string status)
+    {
+        lblDbStatus.Text = status;
+        lblDbStatus.Foreground = AppDb.IsAvailable
+            ? Avalonia.Media.Brushes.SeaGreen
+            : Avalonia.Media.Brushes.Firebrick;
     }
 
     private async void btnLogin_Click(object? sender, RoutedEventArgs e)
@@ -32,6 +47,13 @@ public partial class LoginWindow : Window
         string hobbies;
         string bio;
         User? user;
+        if (!AppDb.IsAvailable && AppDb.IsDatabaseConfigured)
+        {
+            // The first probe may have hit a sleeping cloud database. Try again before falling back.
+            AppDb.ResetAvailabilityCache();
+        }
+
+        ShowDbStatus(AppDb.StatusText);
         try
         {
             user = AppDb.AuthenticateOrFallback(

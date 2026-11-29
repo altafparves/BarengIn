@@ -306,7 +306,8 @@ public sealed class UserRepository
                     // Fallback below if DB seed encounters constraint issues.
                 }
 
-                if (password == declared.Value.DefaultPassword || password == "secret" || password == "secret123")
+                // First login on an empty database: admins were just seeded with their default password.
+                if (password == declared.Value.DefaultPassword)
                 {
                     string adminRole = !string.IsNullOrWhiteSpace(selectedRole) ? selectedRole : "Admin";
                     facultyName = "Engineering (FT)";
@@ -346,13 +347,6 @@ public sealed class UserRepository
         {
             // Fallback for synthetic/placeholder hash strings in schema.sql seed rows.
             passwordOk = false;
-        }
-
-        if (!passwordOk
-            && declared.HasValue
-            && (password == declared.Value.DefaultPassword || password == "secret" || password == "secret123"))
-        {
-            passwordOk = true;
         }
 
         if (!passwordOk) return null;

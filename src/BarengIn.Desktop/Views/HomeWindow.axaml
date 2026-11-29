@@ -5,7 +5,7 @@
         x:Class="BarengIn.Desktop.Views.HomeWindow"
         Title="BarengIn - Find a Ride"
         Width="780" Height="620"
-        MinWidth="560" MinHeight="480"
+        MinWidth="760" MinHeight="580"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
         Background="#F4F8F6">
@@ -16,7 +16,8 @@
                 <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock x:Name="lblWelcome" Classes="heading" />
                     <TextBlock Classes="muted" FontSize="12"
-                               Text="Find schedule-matched student carpools &amp; track your campus carbon impact." />
+                               Text="Find schedule-matched student carpools &amp; track your campus carbon impact."
+                               TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <Button x:Name="btnProfile" Grid.Column="1" Classes="secondary" Content="Profile"
                         Width="96" Height="36" VerticalAlignment="Center" Click="btnProfile_Click" />
