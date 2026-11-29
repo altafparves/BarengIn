@@ -6,13 +6,13 @@
         MinWidth="520" MinHeight="420"
         CanResize="True"
         WindowStartupLocation="CenterOwner"
-        Background="#F4F8F6">
+        Background="{DynamicResource BgBrush}">
 
     <Grid RowDefinitions="Auto,*">
         <Border Classes="appHeader">
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Spacing="1" VerticalAlignment="Center">
-                    <TextBlock x:Name="lblViewerTitle" FontSize="16" FontWeight="Bold" Foreground="#14573B" Text="KTM document" />
+                    <TextBlock x:Name="lblViewerTitle" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource HeadingBrush}" Text="KTM document" />
                     <TextBlock x:Name="lblViewerFile" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -26,7 +26,7 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="1" Background="#E5ECE8" Margin="16" CornerRadius="10" ClipToBounds="True">
+        <Border Grid.Row="1" Background="{DynamicResource SoftBrush}" Margin="16" CornerRadius="10" ClipToBounds="True">
             <Panel>
                 <ScrollViewer x:Name="svImage" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
                     <LayoutTransformControl x:Name="ltImage" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -34,7 +34,7 @@
                     </LayoutTransformControl>
                 </ScrollViewer>
                 <TextBlock x:Name="lblNoImage" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" Foreground="#5E7168"
+                           TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" Foreground="{DynamicResource MutedBrush}"
                            Text="The KTM photo for this student is not stored on this computer." />
             </Panel>
         </Border>

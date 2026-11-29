@@ -6,7 +6,7 @@
         MinWidth="400" MinHeight="520"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
-        Background="#F4F8F6">
+        Background="{DynamicResource BgBrush}">
 
     <ScrollViewer>
         <Border Classes="card" Margin="20">
@@ -26,7 +26,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Border Background="#F7FAF8" BorderBrush="#D7E6DD" BorderThickness="1" CornerRadius="8"
+                <Border Background="{DynamicResource SoftBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8"
                         Padding="12,10" Margin="0,0,0,6">
                     <Grid ColumnDefinitions="115,*" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto,6,Auto">
                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="muted" Text="Full name :" FontSize="12" />

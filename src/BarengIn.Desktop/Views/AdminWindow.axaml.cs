@@ -351,14 +351,10 @@ public partial class AdminWindow : Window
         RebuildQueue(keep);
     }
 
-    private void btnProfile_Click(object? sender, RoutedEventArgs e)
+    private void btnSettings_Click(object? sender, RoutedEventArgs e)
     {
-        Navigator.Go<ProfileWindow>(this);
+        Navigator.Go<SettingsWindow>(this);
     }
 
-    private void btnLogout_Click(object? sender, RoutedEventArgs e)
-    {
-        Navigator.Logout(this);
-    }
 }
 

@@ -7,7 +7,7 @@
         MinWidth="360" MinHeight="640"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
-        Background="#F4F8F6">
+        Background="{DynamicResource BgBrush}">
 
     <!-- Phone-width layout: header, one screen per tab, bottom tab bar (KTM, Users, CO2, Report). -->
     <Grid RowDefinitions="Auto,*">
@@ -18,8 +18,9 @@
                            Text="DTETI · Campus Sustainability Admin" />
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button x:Name="btnProfile" Classes="secondary" Content="Profile" Height="34" Click="btnProfile_Click" />
-                <Button x:Name="btnLogout" Classes="secondary" Content="Log out" Height="34" Click="btnLogout_Click" />
+                <Button x:Name="btnSettings" Classes="secondary" Height="38" Width="44" Padding="0" Click="btnSettings_Click" ToolTip.Tip="Settings">
+                    <PathIcon Data="{StaticResource IconSettings}" Width="18" Height="18" />
+                </Button>
             </StackPanel>
         </Grid>
 
@@ -40,22 +41,22 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="12" Margin="16,4,16,16">
                         <Grid ColumnDefinitions="*,10,*">
-                            <Border Classes="mcard" Padding="14,10" Background="#FFF8E6">
+                            <Border Classes="mcard" Padding="14,10" Background="{DynamicResource WarnBgBrush}">
                                 <StackPanel Spacing="1">
-                                    <TextBlock Classes="caps" Foreground="#8A5A00" Text="PENDING" />
-                                    <TextBlock x:Name="lblPendingKtms" FontSize="19" FontWeight="Bold" Foreground="#7A4B00" Text="0 pending" />
+                                    <TextBlock Classes="caps" Foreground="{DynamicResource WarnTextBrush}" Text="PENDING" />
+                                    <TextBlock x:Name="lblPendingKtms" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource WarnTextBrush}" Text="0 pending" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="2" Classes="mcard" Padding="14,10">
                                 <StackPanel Spacing="1">
                                     <TextBlock Classes="caps" Text="VERIFIED" />
-                                    <TextBlock x:Name="lblVerifiedUsers" FontSize="19" FontWeight="Bold" Foreground="#14573B" Text="0 verified" />
+                                    <TextBlock x:Name="lblVerifiedUsers" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource HeadingBrush}" Text="0 verified" />
                                 </StackPanel>
                             </Border>
                         </Grid>
 
                         <Grid ColumnDefinitions="*,Auto,8,Auto">
-                            <TextBlock Text="Waiting for review" FontSize="17" FontWeight="Bold" Foreground="#1D352B" VerticalAlignment="Center" />
+                            <TextBlock Text="Waiting for review" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
                             <TextBlock x:Name="lblQueueCount" Grid.Column="1" Classes="muted" FontSize="12" VerticalAlignment="Center" />
                             <Button x:Name="btnRefresh" Grid.Column="3" Classes="secondary" Content="Refresh" Height="32" Click="btnRefresh_Click" />
                         </Grid>
@@ -69,7 +70,7 @@
                                                     <TextBlock Text="{Binding Initials}" />
                                                 </Border>
                                                 <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Text="{Binding Nim}" Classes="muted" FontSize="11.5" />
                                                     <TextBlock Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis">
                                                         <TextBlock.Text>
@@ -94,14 +95,14 @@
                         <Border Classes="mcard" Padding="0" ClipToBounds="True">
                             <Panel>
                                 <StackPanel x:Name="grdReview">
-                                    <Border BorderBrush="#E6EFEA" BorderThickness="0,0,0,1" Padding="16,12">
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="16,12">
                                         <Grid ColumnDefinitions="Auto,12,*">
                                             <Border Classes="avatar" Width="42" Height="42" CornerRadius="21">
                                                 <TextBlock x:Name="lblReviewInitials" FontSize="15" />
                                             </Border>
                                             <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock x:Name="lblReviewName" FontSize="16" FontWeight="Bold" Foreground="#1D352B"
+                                                    <TextBlock x:Name="lblReviewName" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
                                                                TextTrimming="CharacterEllipsis" MaxWidth="170" />
                                                     <Border x:Name="bdrReviewStatus" Classes="status pending">
                                                         <TextBlock x:Name="lblReviewStatus" />
@@ -112,7 +113,7 @@
                                         </Grid>
                                     </Border>
 
-                                    <Border Background="#E8EEEA" Padding="12">
+                                    <Border Background="{DynamicResource SoftBrush}" Padding="12">
                                         <StackPanel Spacing="8">
                                             <Panel Height="200">
                                                 <Image x:Name="imgKtm" Stretch="Uniform" Cursor="Hand"
@@ -167,19 +168,19 @@
                                         <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,10,Auto">
                                             <StackPanel>
                                                 <TextBlock Classes="caps" Text="NAME" />
-                                                <TextBlock x:Name="lblCheckName" FontWeight="SemiBold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="lblCheckName" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Classes="caps" Text="NIM" />
-                                                <TextBlock x:Name="lblCheckNim" FontWeight="SemiBold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="lblCheckNim" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel Grid.Row="2">
                                                 <TextBlock Classes="caps" Text="FACULTY" />
-                                                <TextBlock x:Name="lblCheckFaculty" FontWeight="SemiBold" Foreground="#1D352B" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="lblCheckFaculty" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel Grid.Row="2" Grid.Column="2">
                                                 <TextBlock Classes="caps" Text="ROLE" />
-                                                <TextBlock x:Name="lblCheckRole" FontWeight="SemiBold" Foreground="#1D352B" />
+                                                <TextBlock x:Name="lblCheckRole" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                                             </StackPanel>
                                         </Grid>
                                         <TextBlock x:Name="lblActionHint" Classes="muted" FontSize="12" TextWrapping="Wrap"
@@ -197,7 +198,7 @@
 
                                 <StackPanel x:Name="pnlReviewEmpty" IsVisible="False" Spacing="6" Margin="16,28"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="No KTM to review" FontSize="16" FontWeight="Bold" Foreground="#14573B" HorizontalAlignment="Center" />
+                                    <TextBlock Text="No KTM to review" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource HeadingBrush}" HorizontalAlignment="Center" />
                                     <TextBlock Classes="muted" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
                                                Text="New sign-ups appear in the queue above." />
                                 </StackPanel>
@@ -217,9 +218,9 @@
                 </TabItem.Header>
                 <Grid RowDefinitions="Auto,8,*" Margin="16,4,16,16">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="All students" FontSize="17" FontWeight="Bold" Foreground="#1D352B" VerticalAlignment="Center" />
+                        <TextBlock Text="All students" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
                         <Border Grid.Column="1" Classes="pill" Padding="10,3">
-                            <TextBlock x:Name="lblUsersBadge" Text="0" FontSize="12" FontWeight="SemiBold" Foreground="#14573B" />
+                            <TextBlock x:Name="lblUsersBadge" Text="0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" />
                         </Border>
                     </Grid>
                     <ListBox x:Name="lvUsers" Grid.Row="2" Classes="cards">
@@ -232,7 +233,7 @@
                                                 <TextBlock Text="{Binding Initials}" FontSize="12" />
                                             </Border>
                                             <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis">
                                                     <TextBlock.Text>
                                                         <MultiBinding StringFormat="{}{0} · {1} · {2}">
@@ -282,13 +283,13 @@
                         </StackPanel>
                     </Border>
                     <StackPanel Grid.Row="2" Spacing="1">
-                        <TextBlock Text="Leaderboard" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                        <TextBlock Text="Leaderboard" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                         <TextBlock Classes="muted" FontSize="12" Text="Students cutting the most campus emissions" />
                     </StackPanel>
                     <ListBox x:Name="lvLeaderboard" Grid.Row="4" Classes="cards">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="m:LeaderboardItem">
-                                <Border BorderBrush="#EEF4F1" BorderThickness="0,0,0,1" Padding="6,8">
+                                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,8">
                                     <Grid ColumnDefinitions="36,12,*,8,Auto">
                                         <Border Grid.Column="0" Width="34" Height="34" CornerRadius="9"
                                                 Background="#228B5E" VerticalAlignment="Center">
@@ -296,11 +297,11 @@
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#1D352B" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                                             <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                         <Border Grid.Column="4" Classes="pill" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Co2Text}" FontWeight="Bold" FontSize="12" Foreground="#14573B" />
+                                            <TextBlock Text="{Binding Co2Text}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource HeadingBrush}" />
                                         </Border>
                                     </Grid>
                                 </Border>
@@ -321,12 +322,12 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="12" Margin="16,4,16,16">
                         <StackPanel Spacing="1">
-                            <TextBlock Text="Sustainability report" FontSize="17" FontWeight="Bold" Foreground="#1D352B" />
+                            <TextBlock Text="Sustainability report" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                                        Text="Last 30 days for the DTETI campus sustainability office." />
                         </StackPanel>
                         <Border Classes="mcard">
-                            <TextBlock x:Name="lblReportSummary" Foreground="#14573B" FontWeight="Medium"
+                            <TextBlock x:Name="lblReportSummary" Foreground="{DynamicResource HeadingBrush}" FontWeight="Medium"
                                        FontSize="13.5" TextWrapping="Wrap" LineHeight="22" />
                         </Border>
                         <Button x:Name="btnGenerateReport" Classes="primary" Content="Generate report"

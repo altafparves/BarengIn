@@ -480,12 +480,12 @@ public class ScreenBehaviorTests
         var admin = new AdminWindow();
 
         Assert.True(login.CanResize);
-        Assert.Equal(340, login.MinWidth);
-        Assert.Equal(430, login.MinHeight);
+        Assert.Equal(360, login.MinWidth);
+        Assert.Equal(640, login.MinHeight);
 
         Assert.True(register.CanResize);
-        Assert.Equal(380, register.MinWidth);
-        Assert.Equal(600, register.MinHeight);
+        Assert.Equal(360, register.MinWidth);
+        Assert.Equal(640, register.MinHeight);
 
         Assert.True(profile.CanResize);
         Assert.Equal(400, profile.MinWidth);

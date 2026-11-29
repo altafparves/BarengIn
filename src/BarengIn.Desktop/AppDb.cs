@@ -181,7 +181,20 @@ public static class AppDb
 
         if (IsAvailable)
         {
-            return Users.Authenticate(nim, password, selectedRole, out facultyName, out hobbies, out bio);
+            var dbUser = Users.Authenticate(nim, password, selectedRole, out facultyName, out hobbies, out bio);
+            if (dbUser is not null && !selectedRole.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    Users.EnsureRiderAndDriver(dbUser.Niu);
+                }
+                catch
+                {
+                    // Older rows without the second role still work for the role they have.
+                }
+            }
+
+            return dbUser;
         }
 
         string trimmedNim = (nim ?? string.Empty).Trim();

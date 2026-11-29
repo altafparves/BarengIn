@@ -307,8 +307,40 @@ public partial class HomeWindow : Window
 
         var visible = all.Where(t => !AppSession.DismissedTrips.Contains(t.RequestId)).ToList();
         ShowTrip(MyTrip.PickCurrent(visible));
+        ShowActivity(all);
         RefreshApprovedCo2FromDb();
         UpdateCo2Label();
+    }
+
+    /// <summary>Fills the Activity tab and the "current trip" banner on the Ride screen.</summary>
+    private void ShowActivity(IReadOnlyList<MyTrip> all)
+    {
+        var items = MyTrip.ForActivity(all);
+        lvActivity.ItemsSource = items;
+        bdrNoActivity.IsVisible = items.Count == 0;
+        lvActivity.IsVisible = items.Count > 0;
+        int active = items.Count(t => t.IsActive);
+        lblActivitySummary.Text = items.Count == 0
+            ? "Your rides, current and past"
+            : $"{active} current · {items.Count - active} past";
+
+        var current = items.FirstOrDefault(t => t.IsActive);
+        btnCurrentTrip.IsVisible = current is not null;
+        if (current is not null)
+        {
+            lblCurrentTripTitle.Text = current.StatusText + ": to " + current.Destination;
+            lblCurrentTripLine.Text = "Pickup " + current.PickupAddress + " · " + current.Departs;
+        }
+    }
+
+    private void btnSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        Navigator.Go<SettingsWindow>(this);
+    }
+
+    private void btnCurrentTrip_Click(object? sender, RoutedEventArgs e)
+    {
+        tabResults.SelectedItem = tabMyTrip;
     }
 
     private void ShowTrip(MyTrip? trip)

@@ -54,7 +54,8 @@ public partial class RegisterWindow : Window
         string effectiveEmail = string.IsNullOrEmpty(email) ? nim + "@mail.ugm.ac.id" : email;
         string effectivePhone = string.IsNullOrEmpty(phone) ? "0812" + Math.Abs(nim.GetHashCode() % 100000000).ToString("D8") : phone;
         string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
-        string role = cbRole.SelectedIndex == 1 ? "driver" : "passenger";
+        // Every student account can ride and drive; the stored role is only the default view.
+        string role = "passenger";
 
         try
         {

@@ -63,6 +63,7 @@ public class TripRow : INotifyPropertyChanged
                 Raise(nameof(CanComplete));
                 Raise(nameof(IsOngoing));
                 Raise(nameof(IsDone));
+                Raise(nameof(IsCancelled));
             }
         }
     }
@@ -79,6 +80,10 @@ public class TripRow : INotifyPropertyChanged
     public bool CanComplete => status == "ongoing";
     public bool IsOngoing => status == "ongoing";
     public bool IsDone => status is "completed" or "cancelled";
+    public bool IsCancelled => status == "cancelled";
+
+    /// <summary>One line for the Activity list.</summary>
+    public string ActivityLine => $"To {Faculty} · {Departs} · {Cost}";
 
     private static string Normalize(string? value)
     {

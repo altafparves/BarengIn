@@ -118,7 +118,8 @@ public class NavigationTests
     public void Driver_Profile_ThenBack_ReturnsToDriverScreen()
     {
         var driver = LogInAs<DriverWindow>(1);
-        driver.Click("btnProfile");
+        driver.Click("btnSettings");
+        Assert.IsType<SettingsWindow>(Navigator.Current).Click("btnProfile");
         var profile = Assert.IsType<ProfileWindow>(Navigator.Current);
         profile.Click("btnBack");
         Assert.IsType<DriverWindow>(Navigator.Current);
@@ -128,7 +129,8 @@ public class NavigationTests
     public void Admin_Profile_ThenBack_ReturnsToAdminScreen()
     {
         var admin = LogInAs<AdminWindow>(2);
-        admin.Click("btnProfile");
+        admin.Click("btnSettings");
+        Assert.IsType<SettingsWindow>(Navigator.Current).Click("btnProfile");
         var profile = Assert.IsType<ProfileWindow>(Navigator.Current);
         profile.Click("btnBack");
         Assert.IsType<AdminWindow>(Navigator.Current);
@@ -142,11 +144,48 @@ public class NavigationTests
         Assert.IsType<LoginWindow>(Navigator.Current);
 
         var driver = LogInAs<DriverWindow>(1);
-        driver.Click("btnLogout");
+        driver.Click("btnSettings");
+        Assert.IsType<SettingsWindow>(Navigator.Current).Click("btnLogout");
         Assert.IsType<LoginWindow>(Navigator.Current);
 
         var admin = LogInAs<AdminWindow>(2);
-        admin.Click("btnLogout");
+        admin.Click("btnSettings");
+        Assert.IsType<SettingsWindow>(Navigator.Current).Click("btnLogout");
         Assert.IsType<LoginWindow>(Navigator.Current);
+    }
+
+    [AvaloniaFact]
+    public void Settings_SwitchesBetweenRidingAndDriving_AndTheme()
+    {
+        var home = LogInAs<HomeWindow>(0);
+        home.Click("btnSettings");
+        var settings = Assert.IsType<SettingsWindow>(Navigator.Current);
+        Assert.True(settings.Find<Avalonia.Controls.Primitives.ToggleButton>("tglRider").IsChecked);
+
+        settings.SwitchTo("Driver");
+        Assert.Equal("Driver", AppSession.Role);
+        Assert.IsType<BarengIn.Domain.Driver>(AppSession.CurrentUser);
+        var driver = Assert.IsType<DriverWindow>(Navigator.Current);
+
+        driver.Click("btnSettings");
+        Assert.IsType<SettingsWindow>(Navigator.Current).SwitchTo("Passenger");
+        Assert.Equal("Passenger", AppSession.Role);
+        Assert.IsType<HomeWindow>(Navigator.Current);
+
+        string dir = Path.Combine(Path.GetTempPath(), "barengin-theme-" + Guid.NewGuid().ToString("N"));
+        Environment.SetEnvironmentVariable("BARENGIN_SETTINGS_DIR", dir);
+        try
+        {
+            BarengIn.Desktop.Logic.ThemeSettings.Apply("Dark");
+            Assert.Equal(Avalonia.Styling.ThemeVariant.Dark, Avalonia.Application.Current!.RequestedThemeVariant);
+            BarengIn.Desktop.Logic.ThemeSettings.Apply("Light");
+            BarengIn.Desktop.Logic.ThemeSettings.Load();
+            Assert.Equal("Light", BarengIn.Desktop.Logic.ThemeSettings.Mode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_SETTINGS_DIR", null);
+            try { Directory.Delete(dir, true); } catch { }
+        }
     }
 }

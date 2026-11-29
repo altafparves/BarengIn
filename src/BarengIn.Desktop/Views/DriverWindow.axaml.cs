@@ -23,6 +23,10 @@ public partial class DriverWindow : Window
     private readonly DispatcherTimer requestPoll;
     private (string Area, bool IsOnline)? driverLocation;
     private List<BookingItem> openBookings = new();
+
+    // The Trips screen lists only scheduled and ongoing trips; Activity lists all of them.
+    private readonly ObservableCollection<TripRow> currentTrips = new();
+    private readonly ObservableCollection<TripRow> activityTrips = new();
     private readonly DispatcherTimer bookingPoll;
 
     public DriverWindow()
@@ -41,7 +45,8 @@ public partial class DriverWindow : Window
 
         activeDriver = (Driver)AppSession.CurrentUser!;
         trips = AppSession.DriverTrips;
-        lvTrips.ItemsSource = trips;
+        lvTrips.ItemsSource = currentTrips;
+        lvActivity.ItemsSource = activityTrips;
         lvRequests.ItemsSource = AppSession.DriverRequests;
 
         try
@@ -615,22 +620,47 @@ public partial class DriverWindow : Window
         int approved = requests.Count(r => r.IsApproved);
         lblPendingCount.Text = $"{pending} pending";
         lblNoRequests.IsVisible = requests.Count == 0;
-        lblNoTrips.IsVisible = trips.Count == 0;
-        lvTrips.IsVisible = trips.Count > 0;
-        lblSeatSummary.Text = trips.Count == 0
+        SyncTripViews();
+        int current = currentTrips.Count;
+        lblNoTrips.IsVisible = current == 0;
+        lvTrips.IsVisible = current > 0;
+        lblSeatSummary.Text = current == 0
             ? ""
-            : $"{trips.Count} trip{(trips.Count == 1 ? "" : "s")} · {approved} rider{(approved == 1 ? "" : "s")} approved";
+            : $"{current} current trip{(current == 1 ? "" : "s")} · {approved} rider{(approved == 1 ? "" : "s")} approved";
     }
 
-    private void btnProfile_Click(object? sender, RoutedEventArgs e)
+    /// <summary>Mirrors the session's trips into the Trips list (current only) and the Activity list (all).</summary>
+    private void SyncTripViews()
     {
-        Navigator.Go<ProfileWindow>(this);
+        Mirror(currentTrips, trips.Where(t => !t.IsDone).ToList());
+        Mirror(activityTrips, trips.Where(t => !t.IsDone).Reverse().Concat(trips.Where(t => t.IsDone).Reverse()).ToList());
+        int done = trips.Count(t => t.IsDone);
+        lblActivitySummary.Text = trips.Count == 0
+            ? "Your trips, current and past"
+            : $"{trips.Count - done} current · {done} past";
+        bdrNoActivity.IsVisible = trips.Count == 0;
+        lvActivity.IsVisible = trips.Count > 0;
     }
 
-    private void btnLogout_Click(object? sender, RoutedEventArgs e)
+    private static void Mirror(ObservableCollection<TripRow> target, List<TripRow> wanted)
     {
-        Navigator.Logout(this);
+        if (target.SequenceEqual(wanted))
+        {
+            return;
+        }
+
+        target.Clear();
+        foreach (var t in wanted)
+        {
+            target.Add(t);
+        }
     }
+
+    private void btnSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        Navigator.Go<SettingsWindow>(this);
+    }
+
 
     /// <summary>Open bookings currently listed under "Ride bookings", nearest first.</summary>
     public IReadOnlyList<BookingItem> OpenBookings => openBookings;

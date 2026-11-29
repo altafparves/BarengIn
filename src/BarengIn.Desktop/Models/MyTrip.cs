@@ -119,6 +119,16 @@ public sealed class MyTrip
         }
     }
 
+    /// <summary>Declined or cancelled: shown with a red pill in Activity.</summary>
+    public bool IsStopped => IsDeclined || IsCancelled;
+
+    /// <summary>One line for the Activity list: pickup, departure and driver.</summary>
+    public string ActivityLine => $"From {PickupAddress} · {Departs} · {DriverName}";
+
+    /// <summary>Current trips first, then the rest, each newest first.</summary>
+    public static List<MyTrip> ForActivity(IEnumerable<MyTrip> newestFirst) =>
+        newestFirst.Where(t => t.IsActive).Concat(newestFirst.Where(t => !t.IsActive)).ToList();
+
     public string RouteText => $"{PickupAddress}  →  {Destination}";
 
     /// <summary>

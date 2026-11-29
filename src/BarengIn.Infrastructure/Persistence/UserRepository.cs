@@ -192,6 +192,25 @@ public sealed class UserRepository
         return userId > 0;
     }
 
+    /// <summary>
+    /// Lets one student account both ride and drive: makes sure the passenger and driver rows exist,
+    /// since ride requests point at passenger(user_id) and rides/vehicles at driver(user_id).
+    /// Admin accounts are left alone. Safe to call on every sign-in.
+    /// </summary>
+    public void EnsureRiderAndDriver(string ktmNumber)
+    {
+        using var conn = db.Open();
+        using var cmd = new NpgsqlCommand(@"
+            INSERT INTO passenger (user_id, home_address, default_pickup_lat, default_pickup_lng)
+            SELECT user_id, '-', -7.75, 110.38 FROM users WHERE ktm_number = @ktm AND role <> 'admin'
+            ON CONFLICT (user_id) DO NOTHING;
+            INSERT INTO driver (user_id, license_number)
+            SELECT user_id, 'AB-' || user_id || '-UGM' FROM users WHERE ktm_number = @ktm AND role <> 'admin'
+            ON CONFLICT (user_id) DO NOTHING;", conn);
+        cmd.Parameters.AddWithValue("ktm", ktmNumber);
+        cmd.ExecuteNonQuery();
+    }
+
     public bool UpdateProfile(string ktmNumber, string facultyName, string hobbies, string bio)
     {
         if (string.IsNullOrWhiteSpace(ktmNumber))
