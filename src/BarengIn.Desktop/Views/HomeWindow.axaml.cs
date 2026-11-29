@@ -410,6 +410,12 @@ public partial class HomeWindow : Window
             return;
         }
 
+        if (ride.HasNim && string.Equals(ride.DriverNim, AppSession.Nim, StringComparison.OrdinalIgnoreCase))
+        {
+            await MessageBox.Show(this, "This is your own trip. Log in with a passenger account to request a seat.");
+            return;
+        }
+
         string pickup = string.IsNullOrWhiteSpace(tbOrigin.Text) ? "Jakal Km 5" : tbOrigin.Text!.Trim();
         if (AppSession.CurrentUser is Passenger passenger)
         {
@@ -423,7 +429,7 @@ public partial class HomeWindow : Window
             {
                 if (AppDb.Rides.InsertRequest(ride.RideId, AppSession.Nim, pickup) <= 0)
                 {
-                    await MessageBox.Show(this, "Could not send the request. Please log in again and retry.");
+                    await MessageBox.Show(this, "Could not send the request. The driver may have already left, or this is your own trip. Search again to see open rides.");
                     return;
                 }
             }
