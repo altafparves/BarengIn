@@ -167,34 +167,34 @@ DELETE FROM ride WHERE driver_id IN (
     SELECT user_id FROM users WHERE ktm_number IN ('24/510001/TK/58001', '24/510002/EK/58002')
 );
 
--- Ride 1: Satrio (Mazda 6 Red) -> Engineering (FT), 07:30, 3 seats, Rp 5.000
+-- Ride 1: Satrio (Mazda 6 Red) -> Engineering (FT), 07:30 (tomorrow if already past 07:30), 3 seats, Rp 5.000
 INSERT INTO ride (driver_id, vehicle_id, destination_faculty_id, origin_address, origin_lat, origin_lng, departure_time, available_seats, cost_per_seat, status)
 VALUES (
     (SELECT user_id FROM users WHERE ktm_number = '24/510001/TK/58001'),
     (SELECT vehicle_id FROM vehicle WHERE plate_number = 'AB 1421 MZ'),
     (SELECT faculty_id FROM faculty WHERE name = 'Engineering (FT)' LIMIT 1),
     'Jakal Km 5.5', -7.7523, 110.3812,
-    CURRENT_DATE + TIME '07:30:00', 3, 5000.00, 'scheduled'
+    CURRENT_DATE + TIME '07:30:00' + CASE WHEN LOCALTIME > TIME '07:30:00' THEN interval '1 day' ELSE interval '0' END, 3, 5000.00, 'scheduled'
 );
 
--- Ride 2: Satrio (Mazda 6 Red) -> Engineering (FT), 08:45, 2 seats, Rp 5.000
+-- Ride 2: Satrio (Mazda 6 Red) -> Engineering (FT), 08:45 (completed/departed today so CO2 saved & history show up), 2 seats, Rp 5.000
 INSERT INTO ride (driver_id, vehicle_id, destination_faculty_id, origin_address, origin_lat, origin_lng, departure_time, available_seats, cost_per_seat, status)
 VALUES (
     (SELECT user_id FROM users WHERE ktm_number = '24/510001/TK/58001'),
     (SELECT vehicle_id FROM vehicle WHERE plate_number = 'AB 1421 MZ'),
     (SELECT faculty_id FROM faculty WHERE name = 'Engineering (FT)' LIMIT 1),
     'Pogung Dalangan', -7.7611, 110.3738,
-    CURRENT_DATE + TIME '08:45:00', 2, 5000.00, 'scheduled'
+    CURRENT_DATE + TIME '08:45:00', 2, 5000.00, 'completed'
 );
 
--- Ride 3: Nalen (Toyota Fortuner) -> Seturan to Economics and Business (FEB), 07:45, 4 seats, Rp 6.000
+-- Ride 3: Nalen (Toyota Fortuner) -> Seturan to Economics and Business (FEB), 07:45 (tomorrow if already past 07:45), 4 seats, Rp 6.000
 INSERT INTO ride (driver_id, vehicle_id, destination_faculty_id, origin_address, origin_lat, origin_lng, departure_time, available_seats, cost_per_seat, status)
 VALUES (
     (SELECT user_id FROM users WHERE ktm_number = '24/510002/EK/58002'),
     (SELECT vehicle_id FROM vehicle WHERE plate_number = 'AB 1988 FT'),
     (SELECT faculty_id FROM faculty WHERE name = 'Economics and Business (FEB)' LIMIT 1),
     'Seturan', -7.7689, 110.4097,
-    CURRENT_DATE + TIME '07:45:00', 4, 6000.00, 'scheduled'
+    CURRENT_DATE + TIME '07:45:00' + CASE WHEN LOCALTIME > TIME '07:45:00' THEN interval '1 day' ELSE interval '0' END, 4, 6000.00, 'scheduled'
 );
 
 -- Seed requests on Satrio's rides so Driver screen immediately shows pending & accepted requests
