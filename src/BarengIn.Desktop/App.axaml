@@ -68,6 +68,10 @@
     <Application.Styles>
         <FluentTheme />
 
+        <Style Selector="Window">
+            <Setter Property="Icon" Value="avares://BarengIn.Desktop/Assets/barengin_logo.png" />
+        </Style>
+
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />

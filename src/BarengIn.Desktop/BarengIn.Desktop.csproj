@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
@@ -28,5 +28,6 @@
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </None>
     <EmbeddedResource Include="Assets\default_ektm_ugm.jpg" />
+    <AvaloniaResource Include="Assets\barengin_logo.png" />
   </ItemGroup>
 </Project>
