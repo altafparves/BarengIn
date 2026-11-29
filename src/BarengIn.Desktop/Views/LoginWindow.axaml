@@ -10,12 +10,8 @@
 
     <!-- Phone-width sign-in: green brand header, then the form on a card. -->
     <Grid RowDefinitions="Auto,*">
-        <Border Grid.Row="0" Background="#14573B" CornerRadius="0,0,28,28" Padding="24,40,24,32">
-            <StackPanel Spacing="10">
-                <Border Width="56" Height="56" CornerRadius="16" Background="{DynamicResource SurfaceBrush}" HorizontalAlignment="Left">
-                    <TextBlock Text="B" Foreground="{DynamicResource HeadingBrush}" FontWeight="Bold" FontSize="28"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+        <Border Grid.Row="0" Background="#14573B" CornerRadius="0,0,28,28" Padding="24,48,24,32">
+            <StackPanel Spacing="6">
                 <TextBlock Text="BarengIn" Foreground="White" FontSize="30" FontWeight="Bold" />
                 <TextBlock Text="Share the ride to campus. Save money, cut CO2."
                            Foreground="#CDEBDD" FontSize="14" TextWrapping="Wrap" />
