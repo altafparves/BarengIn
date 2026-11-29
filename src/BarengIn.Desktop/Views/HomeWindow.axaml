@@ -2,10 +2,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:BarengIn.Desktop.Models"
         xmlns:s="using:BarengIn.Infrastructure.Services"
+        xmlns:c="using:BarengIn.Desktop.Controls"
         x:Class="BarengIn.Desktop.Views.HomeWindow"
         Title="BarengIn - Find a Ride"
-        Width="1080" Height="700"
-        MinWidth="760" MinHeight="660"
+        Width="1120" Height="740"
+        MinWidth="860" MinHeight="660"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
         Background="#F4F8F6">
@@ -77,6 +78,30 @@
                         <Button x:Name="btnFind" Classes="primary" Content="Find rides"
                                 HorizontalAlignment="Stretch" Height="42" Click="btnFind_Click" />
 
+                        <!-- Book on demand: nearby drivers see the request and one accepts -->
+                        <Border Classes="soft" Padding="12,10">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="caps" Foreground="#14573B" Text="NO RIDE THAT FITS? BOOK ONE" />
+                                <TextBlock Classes="muted" FontSize="11.5" TextWrapping="Wrap"
+                                           Text="Drivers near your pickup see your request. The first to accept picks you up." />
+                                <Grid ColumnDefinitions="*,10,*">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="fieldLabel" Text="Seats" />
+                                        <NumericUpDown x:Name="nudBookSeats" Minimum="1" Maximum="4" Value="1" FormatString="0" ShowButtonSpinner="False"
+                                                       HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="fieldLabel" Text="Your offer (Rp)" />
+                                        <NumericUpDown x:Name="nudOffer" Minimum="0" Maximum="100000" Increment="1000" Value="5000" ShowButtonSpinner="False"
+                                                       FormatString="N0" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                </Grid>
+                                <CheckBox x:Name="chkBookFree" Content="Ask for a free ride" IsCheckedChanged="chkBookFree_Changed" />
+                                <Button x:Name="btnBook" Classes="secondary" Content="Book a ride"
+                                        HorizontalAlignment="Stretch" Height="40" Click="btnBook_Click" />
+                            </StackPanel>
+                        </Border>
+
                         <Border Classes="soft">
                             <StackPanel Spacing="4">
                                 <TextBlock Classes="caps" Foreground="#14573B" Text="ROUTE ESTIMATE" />
@@ -89,7 +114,7 @@
             </Border>
 
             <!-- Results -->
-            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,10,*,12,Auto">
+            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
                 <!-- My trip: what happens after a request (Requested -> Accepted -> On the way -> Completed) -->
                 <Border x:Name="bdrMyTrip" Grid.Row="0" Classes="card tripCard" Padding="18,14" Margin="0,0,0,14" IsVisible="False">
                     <Grid RowDefinitions="Auto,12,Auto,Auto,Auto">
@@ -169,61 +194,125 @@
                         <TextBlock x:Name="lblRated" Grid.Row="4" Margin="0,10,0,0" Classes="muted" IsVisible="False" />
                     </Grid>
                 </Border>
-                <StackPanel Grid.Row="1" Spacing="2">
-                    <TextBlock x:Name="lblResultsTitle" Text="Available rides" FontSize="19" FontWeight="Bold" Foreground="#14573B" />
-                    <TextBlock x:Name="lblResultsHint" Classes="muted" FontSize="12.5" TextWrapping="Wrap"
-                               Text="Search on the left to see verified UGM drivers going your way." />
-                </StackPanel>
-
-                <Panel Grid.Row="3">
-                    <ListBox x:Name="lvRides" Classes="cards" SelectionChanged="lvRides_SelectionChanged">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="m:RideRow">
-                                <Border Classes="itemCard">
-                                    <Grid ColumnDefinitions="*,14,Auto,18,Auto">
-                                        <StackPanel Grid.Column="0" Spacing="5">
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                                <Border Classes="avatar">
-                                                    <TextBlock Text="{Binding Initials}" />
-                                                </Border>
-                                                <StackPanel Spacing="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Driver}" FontWeight="Bold" FontSize="14.5" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding DriverNim}" IsVisible="{Binding HasNim}" Classes="muted" FontSize="11.5" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding RouteText}" FontWeight="SemiBold" Foreground="#14573B" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding HobbiesText}" IsVisible="{Binding HasHobbies}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding BioText}" IsVisible="{Binding HasBio}" Classes="muted" FontSize="12" FontStyle="Italic" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="84">
-                                            <TextBlock Classes="caps" Text="DEPARTS" />
-                                            <TextBlock Text="{Binding Departs}" FontSize="21" FontWeight="Bold" Foreground="#14573B" />
-                                            <TextBlock Text="{Binding SeatsText}" Classes="muted" FontSize="12" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="4" Spacing="0" VerticalAlignment="Center" MinWidth="88">
-                                            <TextBlock Classes="caps" Text="PER SEAT" />
-                                            <TextBlock Text="{Binding Cost}" FontSize="17" FontWeight="Bold" Foreground="#14573B" />
-                                        </StackPanel>
-                                    </Grid>
+                <!-- Booking in progress: looking for a driver -->
+                <Border x:Name="bdrBooking" Grid.Row="1" Classes="card tripCard" Padding="18,14" Margin="0,0,0,14" IsVisible="False">
+                    <Grid ColumnDefinitions="*,18,Auto">
+                        <StackPanel Spacing="3">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="caps" Text="BOOKING" VerticalAlignment="Center" />
+                                <Border Classes="status pending">
+                                    <TextBlock Text="Finding a driver" />
                                 </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <TextBlock x:Name="lblNoRides" IsVisible="False" Classes="muted" TextWrapping="Wrap"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="360"
-                               Text="No rides match this search yet. Try another pickup area or class time." />
-                </Panel>
-
-                <!-- Sticky request bar -->
-                <Border Grid.Row="5" Classes="card" Padding="14,10">
-                    <Grid ColumnDefinitions="*,12,Auto">
-                        <TextBlock x:Name="lblSelectedRide" VerticalAlignment="Center" TextWrapping="Wrap"
-                                   Foreground="#1D352B" FontWeight="Medium"
-                                   Text="Pick a ride card above, then request a seat." />
-                        <Button x:Name="btnRequest" Grid.Column="2" Classes="primary" Content="Request ride"
-                                Width="150" Height="40" Click="btnRequest_Click" />
+                            </StackPanel>
+                            <TextBlock x:Name="lblBookingHeadline" FontSize="18" FontWeight="Bold" Foreground="#1D352B" TextWrapping="Wrap" />
+                            <TextBlock x:Name="lblBookingSubline" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
+                            <TextBlock x:Name="lblBookingNearby" FontSize="12.5" FontWeight="SemiBold" Foreground="#14573B" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                            <Button x:Name="btnBookingRefresh" Classes="secondary" Content="Refresh" Height="32" Click="btnBookingRefresh_Click" />
+                            <Button x:Name="btnCancelBooking" Classes="danger" Content="Cancel" Height="32" Click="btnCancelBooking_Click" />
+                        </StackPanel>
                     </Grid>
                 </Border>
+
+                <TabControl x:Name="tabResults" Grid.Row="2" Classes="main" Padding="0,10,0,0">
+                    <TabItem x:Name="tabRides" Header="Rides">
+                        <Grid RowDefinitions="Auto,10,*,12,Auto">
+                            <StackPanel Grid.Row="0" Spacing="2">
+                                <TextBlock x:Name="lblResultsTitle" Text="Available rides" FontSize="19" FontWeight="Bold" Foreground="#14573B" />
+                                <TextBlock x:Name="lblResultsHint" Classes="muted" FontSize="12.5" TextWrapping="Wrap"
+                                           Text="Search on the left to see verified UGM drivers going your way." />
+                            </StackPanel>
+
+                            <Panel Grid.Row="2">
+                                <ListBox x:Name="lvRides" Classes="cards" SelectionChanged="lvRides_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:RideRow">
+                                            <Border Classes="itemCard">
+                                                <Grid ColumnDefinitions="*,14,Auto,18,Auto">
+                                                    <StackPanel Grid.Column="0" Spacing="5">
+                                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                                            <Border Classes="avatar">
+                                                                <TextBlock Text="{Binding Initials}" />
+                                                            </Border>
+                                                            <StackPanel Spacing="0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Driver}" FontWeight="Bold" FontSize="14.5" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding DriverNim}" IsVisible="{Binding HasNim}" Classes="muted" FontSize="11.5" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding RouteText}" FontWeight="SemiBold" Foreground="#14573B" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding HobbiesText}" IsVisible="{Binding HasHobbies}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding BioText}" IsVisible="{Binding HasBio}" Classes="muted" FontSize="12" FontStyle="Italic" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="84">
+                                                        <TextBlock Classes="caps" Text="DEPARTS" />
+                                                        <TextBlock Text="{Binding Departs}" FontSize="21" FontWeight="Bold" Foreground="#14573B" />
+                                                        <TextBlock Text="{Binding SeatsText}" Classes="muted" FontSize="12" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="4" Spacing="0" VerticalAlignment="Center" MinWidth="88">
+                                                        <TextBlock Classes="caps" Text="PER SEAT" />
+                                                        <TextBlock Text="{Binding Cost}" FontSize="17" FontWeight="Bold" Foreground="#14573B" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="lblNoRides" IsVisible="False" Classes="muted" TextWrapping="Wrap"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="360"
+                                           Text="No rides match this search yet. Try another pickup area or class time." />
+                            </Panel>
+
+                            <!-- Sticky request bar -->
+                            <Border Grid.Row="4" Classes="card" Padding="14,10">
+                                <Grid ColumnDefinitions="*,12,Auto">
+                                    <TextBlock x:Name="lblSelectedRide" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               Foreground="#1D352B" FontWeight="Medium"
+                                               Text="Pick a ride card above, then request a seat." />
+                                    <Button x:Name="btnRequest" Grid.Column="2" Classes="primary" Content="Request ride"
+                                            Width="150" Height="40" Click="btnRequest_Click" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem x:Name="tabMap" Header="Map &amp; nearby drivers">
+                        <Grid ColumnDefinitions="*,14,260">
+                            <Border Classes="card" Padding="0" ClipToBounds="True" CornerRadius="12">
+                                <c:MapView x:Name="mapView" MinHeight="280" />
+                            </Border>
+                            <Grid Grid.Column="2" RowDefinitions="Auto,8,*">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Drivers nearby" FontSize="16" FontWeight="Bold" Foreground="#14573B" />
+                                    <TextBlock x:Name="lblProximity" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                               Text="Enter your pickup area and press Find rides to see drivers near you." />
+                                </StackPanel>
+                                <ListBox x:Name="lvNearby" Grid.Row="2" Classes="cards">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:NearbyDriverItem">
+                                            <Border Classes="itemCard" Padding="10,8">
+                                                <Grid ColumnDefinitions="Auto,10,*,8,Auto">
+                                                    <Border Classes="avatar" Width="34" Height="34" CornerRadius="17" VerticalAlignment="Top">
+                                                        <TextBlock Text="{Binding Initials}" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="2" Spacing="1">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#1D352B" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding SubLine}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="11" Foreground="#228B5E" FontWeight="SemiBold" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="4" Spacing="0" HorizontalAlignment="Right">
+                                                        <TextBlock Text="{Binding DistanceText}" FontWeight="Bold" FontSize="12" Foreground="#14573B" HorizontalAlignment="Right" />
+                                                        <TextBlock Text="{Binding EtaText}" Classes="muted" FontSize="11" HorizontalAlignment="Right" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
             </Grid>
         </Grid>
     </Grid>
