@@ -85,10 +85,12 @@
                                                         HorizontalAlignment="Stretch" MinWidth="0" />
                                         </StackPanel>
                                     </Grid>
+                                    <Border Classes="soft" Padding="10,8">
+                                        <TextBlock x:Name="lblRouteInfo" Foreground="{DynamicResource HeadingBrush}" FontSize="12.5" TextWrapping="Wrap"
+                                                   Text="Enter your pickup area and press Find rides to see distance, ETA and CO2 saved." />
+                                    </Border>
                                     <Button x:Name="btnFind" Classes="primary" Content="Find rides"
                                             HorizontalAlignment="Stretch" Height="46" Click="btnFind_Click" />
-                                    <TextBlock x:Name="lblRouteInfo" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                                               Text="Enter your pickup area and press Find rides to see distance, ETA and CO2 saved." />
                                 </StackPanel>
                             </Border>
 
@@ -146,6 +148,21 @@
                                     <TextBlock Text="No ride that fits? Book one" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                                     <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                                                Text="Drivers near your pickup see your request. The first to accept picks you up." />
+                                    <StackPanel>
+                                        <TextBlock Classes="fieldLabel" Text="Pick me up at" />
+                                        <TextBox x:Name="tbBookPickup" PlaceholderText="e.g. Pogung Lor, Jakal Km 5" />
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="*,10,118">
+                                        <StackPanel>
+                                            <TextBlock Classes="fieldLabel" Text="Going to" />
+                                            <ComboBox x:Name="cbBookFaculty" HorizontalAlignment="Stretch" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Classes="fieldLabel" Text="Pickup time" />
+                                            <TimePicker x:Name="tpBookTime" ClockIdentifier="24HourClock" SelectedTime="07:30:00"
+                                                        HorizontalAlignment="Stretch" MinWidth="0" />
+                                        </StackPanel>
+                                    </Grid>
                                     <Grid ColumnDefinitions="*,10,*">
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Classes="fieldLabel" Text="Seats" />
@@ -310,6 +327,8 @@
                                         </Border>
                                     </Grid>
                                 </Border>
+                                <Button x:Name="btnReportDriver" Classes="link" Content="Report a problem with this driver" HorizontalAlignment="Center"
+                                        IsVisible="False" Click="btnReportDriver_Click" />
                                 <Button x:Name="btnMessageDriver" Classes="secondary" HorizontalAlignment="Stretch" Height="44"
                                         IsVisible="False" Click="btnMessageDriver_Click">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -361,9 +380,9 @@
                 <Grid RowDefinitions="Auto,8,*" Margin="16,4,16,16">
                     <StackPanel Spacing="1">
                         <TextBlock Text="Activity" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock x:Name="lblActivitySummary" Classes="muted" FontSize="12" Text="Your rides, current and past" />
+                        <TextBlock x:Name="lblActivitySummary" Classes="muted" FontSize="12" Text="Your rides, current and past. Tap one for details." />
                     </StackPanel>
-                    <ListBox x:Name="lvActivity" Grid.Row="2" Classes="cards">
+                    <ListBox x:Name="lvActivity" Grid.Row="2" Classes="cards" SelectionChanged="lvActivity_SelectionChanged">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="m:MyTrip">
                                 <Border Classes="itemCard" Padding="14,12">

@@ -15,6 +15,7 @@ public sealed class MyTrip
     public int RideId { get; init; }
     public string DriverName { get; init; } = "";
     public string DriverPhone { get; init; } = "";
+    public string DriverNim { get; init; } = "";
     public string VehicleModel { get; init; } = "";
     public string VehicleColor { get; init; } = "";
     public string PlateNumber { get; init; } = "";
@@ -37,6 +38,7 @@ public sealed class MyTrip
         RideId = r.RideId,
         DriverName = r.DriverName,
         DriverPhone = r.DriverPhone,
+        DriverNim = r.DriverNim,
         VehicleModel = r.VehicleModel,
         VehicleColor = r.VehicleColor,
         PlateNumber = r.PlateNumber,

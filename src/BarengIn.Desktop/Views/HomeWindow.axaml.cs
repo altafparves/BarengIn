@@ -29,6 +29,18 @@ public partial class HomeWindow : Window
         lblWelcome.Text = "Hi, " + AppSession.Name + " (" + AppSession.Role + ")";
         cbFaculty.ItemsSource = Faculties.All;
         cbFaculty.SelectedItem = AppSession.Faculty;
+        cbBookFaculty.ItemsSource = Faculties.All;
+        cbBookFaculty.SelectedItem = AppSession.Faculty;
+
+        // The booking card follows the search above until the rider changes it there.
+        cbFaculty.SelectionChanged += (_, _) => cbBookFaculty.SelectedItem = cbFaculty.SelectedItem;
+        dtpTime.SelectedTimeChanged += (_, _) =>
+        {
+            if (dtpTime.SelectedTime is { } t)
+            {
+                tpBookTime.SelectedTime = t - TimeSpan.FromMinutes(30);
+            }
+        };
         RefreshApprovedCo2FromDb();
         UpdateCo2Label();
         if (!AppDb.IsAvailable)
@@ -148,16 +160,23 @@ public partial class HomeWindow : Window
     {
         CancelAndClear(ref suggestCts);
         bdrSuggestions.IsVisible = false;
-        string origin = (tbOrigin.Text ?? "").Trim();
+        // The booking card has its own pickup, destination and time; they start from the search above.
+        string origin = (tbBookPickup.Text ?? "").Trim();
         if (origin == "")
         {
-            await MessageBox.Show(this, "Please enter your pickup area first.");
+            origin = (tbOrigin.Text ?? "").Trim();
+        }
+
+        if (origin == "")
+        {
+            await MessageBox.Show(this, "Please enter where you want to be picked up.");
             return false;
         }
 
-        string faculty = cbFaculty.SelectedItem as string ?? Faculties.All[0];
-        TimeSpan classStart = dtpTime.SelectedTime ?? TimeSpan.FromHours(8);
-        DateTime departure = DemandLogic.NextDeparture(classStart - TimeSpan.FromMinutes(30));
+        string faculty = cbBookFaculty.SelectedItem as string ?? cbFaculty.SelectedItem as string ?? Faculties.All[0];
+        TimeSpan pickupTime = tpBookTime.SelectedTime
+            ?? (dtpTime.SelectedTime ?? TimeSpan.FromHours(8)) - TimeSpan.FromMinutes(30);
+        DateTime departure = DemandLogic.NextDeparture(pickupTime);
         int seats = (int)(nudBookSeats.Value ?? 1);
         decimal fare = chkBookFree.IsChecked == true ? 0 : nudOffer.Value ?? 0;
 
@@ -346,6 +365,30 @@ public partial class HomeWindow : Window
         return chat;
     }
 
+    /// <summary>Shows one ride from Activity on the My trip screen.</summary>
+    public void OpenActivityTrip(MyTrip trip)
+    {
+        ShowTrip(trip);
+        tabResults.SelectedItem = tabMyTrip;
+    }
+
+    private void lvActivity_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (lvActivity.SelectedItem is MyTrip trip)
+        {
+            lvActivity.SelectedItem = null;
+            OpenActivityTrip(trip);
+        }
+    }
+
+    private void btnReportDriver_Click(object? sender, RoutedEventArgs e)
+    {
+        if (currentTrip is { } trip)
+        {
+            new ReportWindow(trip.DriverNim, trip.DriverName, trip.RideId).Show();
+        }
+    }
+
     private void btnMessageDriver_Click(object? sender, RoutedEventArgs e) => OpenDriverChat();
 
     private void btnSettings_Click(object? sender, RoutedEventArgs e)
@@ -402,6 +445,7 @@ public partial class HomeWindow : Window
             ? "Contact: " + trip.DriverPhone
             : "Contact shared after the driver accepts";
         btnMessageDriver.IsVisible = trip.ShowContact;
+        btnReportDriver.IsVisible = trip.IsAccepted && !string.IsNullOrWhiteSpace(trip.DriverNim);
         lblMessageDriver.Text = "Message " + trip.DriverName;
         lblTripPlate.Text = string.IsNullOrWhiteSpace(trip.PlateNumber) ? "-" : trip.PlateNumber;
         bdrPlate.IsVisible = !string.IsNullOrWhiteSpace(trip.PlateNumber);
@@ -519,8 +563,17 @@ public partial class HomeWindow : Window
         }
     }
 
+    private string lastSyncedPickup = "";
+
     private async void tbOrigin_TextChanged(object? sender, TextChangedEventArgs e)
     {
+        string typed = tbOrigin.Text ?? "";
+        if ((tbBookPickup.Text ?? "") == lastSyncedPickup)
+        {
+            tbBookPickup.Text = typed;
+        }
+
+        lastSyncedPickup = typed;
         if (suppressSuggestions)
         {
             return;

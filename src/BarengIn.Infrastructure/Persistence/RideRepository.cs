@@ -475,7 +475,8 @@ public sealed class RideRepository
                    rr.status::text, r.status::text,
                    (SELECT rt.score FROM rating rt
                     WHERE rt.ride_id = r.ride_id AND rt.rater_id = p.user_id AND rt.rated_id = d.user_id
-                    LIMIT 1)
+                    LIMIT 1),
+                   d.ktm_number
             FROM ride_request rr
             JOIN users p   ON p.user_id = rr.passenger_id
             JOIN ride r    ON r.ride_id = rr.ride_id
@@ -506,7 +507,8 @@ public sealed class RideRepository
                 reader.GetDecimal(10),
                 reader.GetString(11),
                 reader.GetString(12),
-                reader.IsDBNull(13) ? null : reader.GetInt16(13)));
+                reader.IsDBNull(13) ? null : reader.GetInt16(13),
+                reader.GetString(14)));
         }
 
         return list;
