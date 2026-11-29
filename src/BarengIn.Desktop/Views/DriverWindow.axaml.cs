@@ -927,6 +927,12 @@ public partial class DriverWindow : Window
             return false;
         }
 
+        if (AppSession.CurrentUser is not null && !AppSession.CurrentUser.CanPublishTrip())
+        {
+            await MessageBox.Show(this, "Only verified drivers can accept bookings. An admin needs to verify your KTM first.");
+            return false;
+        }
+
         if (AppDb.IsAvailable)
         {
             int rideId;
@@ -937,6 +943,12 @@ public partial class DriverWindow : Window
             catch
             {
                 await MessageBox.Show(this, "Could not reach the database, so the booking was not accepted. Try again.");
+                return false;
+            }
+
+            if (rideId == BarengIn.Infrastructure.Persistence.DemandRepository.TooManySeats)
+            {
+                await MessageBox.Show(this, $"{booking.PassengerName} needs {booking.Seats} seats, more than your car has.");
                 return false;
             }
 

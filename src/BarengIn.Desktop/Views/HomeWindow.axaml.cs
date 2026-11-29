@@ -173,6 +173,11 @@ public partial class HomeWindow : Window
             return false;
         }
 
+        if (!await EnsureVerifiedAsync())
+        {
+            return false;
+        }
+
         string faculty = cbBookFaculty.SelectedItem as string ?? cbFaculty.SelectedItem as string ?? Faculties.All[0];
         TimeSpan pickupTime = tpBookTime.SelectedTime
             ?? (dtpTime.SelectedTime ?? TimeSpan.FromHours(8)) - TimeSpan.FromMinutes(30);
@@ -668,7 +673,7 @@ public partial class HomeWindow : Window
         {
             try
             {
-                var dbRides = AppDb.Rides.FindRidesWithOriginAndProfile(faculty, origin)
+                var dbRides = AppDb.Rides.FindRidesWithOriginAndProfile(faculty, origin, AppSession.Nim)
                     .Select(r => new RideRow(
                         r.DriverName,
                         r.Faculty,
@@ -769,6 +774,11 @@ public partial class HomeWindow : Window
             return;
         }
 
+        if (!await EnsureVerifiedAsync())
+        {
+            return;
+        }
+
         string pickup = string.IsNullOrWhiteSpace(tbOrigin.Text) ? "Jakal Km 5" : tbOrigin.Text!.Trim();
         if (AppSession.CurrentUser is Passenger passenger)
         {
@@ -782,7 +792,7 @@ public partial class HomeWindow : Window
             {
                 if (AppDb.Rides.InsertRequest(ride.RideId, AppSession.Nim, pickup) <= 0)
                 {
-                    await MessageBox.Show(this, "Could not send the request. The driver may have already left, or this is your own trip. Search again to see open rides.");
+                    await MessageBox.Show(this, "Could not send the request. The trip may have already left or filled up, or the driver declined you earlier. Search again to see open rides.");
                     return;
                 }
             }
@@ -813,6 +823,18 @@ public partial class HomeWindow : Window
         RefreshMyTrip();
         lblSelectedRide.Text = "Request sent to " + ride.Driver + ". Follow it on the My trip tab.";
         tabResults.SelectedItem = tabMyTrip;
+    }
+
+    /// <summary>Only students whose KTM an admin has verified can request seats or book rides.</summary>
+    private async Task<bool> EnsureVerifiedAsync()
+    {
+        if (AppSession.CurrentUser is { } user && !user.IsVerified())
+        {
+            await MessageBox.Show(this, "Your KTM is still being verified. You can look around, and you can request or book a ride as soon as an admin verifies it.");
+            return false;
+        }
+
+        return true;
     }
 
     private void btnProfile_Click(object? sender, RoutedEventArgs e)

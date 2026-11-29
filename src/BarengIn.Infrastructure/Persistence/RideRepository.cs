@@ -140,6 +140,10 @@ public sealed class RideRepository
         return "ok";
     }
 
+    /// <summary>Trips that left more than a few minutes ago are no longer open to new riders.</summary>
+    public static DateTime DepartureCutoff(DateTime? now) =>
+        DateTime.SpecifyKind((now ?? DateTime.Now).AddMinutes(-10), DateTimeKind.Unspecified);
+
     public static string MapRequestStatus(string? status)
     {
         string normalized = status?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -254,7 +258,9 @@ public sealed class RideRepository
 
     public List<(int RideId, string DriverName, string Origin, string Faculty, string Departs, int Seats, decimal Cost, string DriverNim, string DriverHobbies, string DriverBio)> FindRidesWithOriginAndProfile(
         string facultyName,
-        string? pickupQuery = null)
+        string? pickupQuery = null,
+        string? excludeDriverNim = null,
+        DateTime? now = null)
     {
         var list = new List<(int, string, string, string, string, int, decimal, string, string, string)>();
         using var conn = db.Open();
@@ -273,8 +279,13 @@ public sealed class RideRepository
             JOIN users u ON u.user_id = r.driver_id
             JOIN faculty f ON f.faculty_id = r.destination_faculty_id
             WHERE f.name = @faculty AND r.status = 'scheduled' AND r.available_seats > 0
+              AND r.departure_time >= @since
+              AND u.ktm_number <> @self
             ORDER BY r.departure_time;", conn);
         cmd.Parameters.AddWithValue("faculty", facultyName);
+        // A trip whose departure time has passed is gone, even if the driver never pressed Start.
+        cmd.Parameters.AddWithValue("since", DepartureCutoff(now));
+        cmd.Parameters.AddWithValue("self", (excludeDriverNim ?? "").Trim());
 
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -537,7 +548,19 @@ public sealed class RideRepository
         cmd.Parameters.AddWithValue("id", rideId);
         cmd.Parameters.AddWithValue("nim", passengerNim.Trim());
         cmd.Parameters.AddWithValue("score", (short)score);
-        return cmd.ExecuteNonQuery() == 1;
+        if (cmd.ExecuteNonQuery() != 1)
+        {
+            return false;
+        }
+
+        // driver.rating_avg is what riders see next to the driver on the map.
+        using var avgCmd = new NpgsqlCommand(@"
+            UPDATE driver d
+            SET rating_avg = COALESCE((SELECT ROUND(AVG(rt.score)::numeric, 2) FROM rating rt WHERE rt.rated_id = d.user_id), 0)
+            WHERE d.user_id = (SELECT driver_id FROM ride WHERE ride_id = @id);", conn);
+        avgCmd.Parameters.AddWithValue("id", rideId);
+        avgCmd.ExecuteNonQuery();
+        return true;
     }
 
     public List<(int RequestId, int RideId, string PassengerName, string PickupAddress, string Faculty, string Status, string PassengerNim, string Hobbies, string Bio)> GetIncomingRequestsWithProfile(string driverNim)
@@ -606,10 +629,12 @@ public sealed class RideRepository
             SELECT 1 FROM ride
             WHERE ride_id = @rideId
               AND status = 'scheduled'::ride_status_type
+              AND departure_time >= @since
               AND driver_id <> @uid;", conn, tx))
         {
             rideCmd.Parameters.AddWithValue("rideId", rideId);
             rideCmd.Parameters.AddWithValue("uid", userId);
+            rideCmd.Parameters.AddWithValue("since", DepartureCutoff(null));
             if (rideCmd.ExecuteScalar() is null)
             {
                 return 0;
@@ -642,6 +667,8 @@ public sealed class RideRepository
                 pickup_address = EXCLUDED.pickup_address,
                 pickup_lat = EXCLUDED.pickup_lat,
                 pickup_lng = EXCLUDED.pickup_lng
+            -- A rider the driver already declined cannot ask again; the row stays rejected.
+            WHERE ride_request.status <> 'rejected'::request_status_type
             RETURNING request_id;", conn, tx);
         reqCmd.Parameters.AddWithValue("rideId", rideId);
         reqCmd.Parameters.AddWithValue("uid", userId);
@@ -765,20 +792,6 @@ public sealed class RideRepository
             }
         }
 
-        double loggedCo2 = 0.0;
-        using (var co2Cmd = new NpgsqlCommand("SELECT COALESCE(SUM(co2_saved_kg), 0) FROM co2_log;", conn))
-        {
-            object? val = co2Cmd.ExecuteScalar();
-            if (val is decimal dec)
-            {
-                loggedCo2 = (double)dec;
-            }
-            else if (val is double dbl)
-            {
-                loggedCo2 = dbl;
-            }
-        }
-
         // Only approved passengers on rides that have already departed count as CO2 saved.
         int departedApprovedRequests = 0;
         using (var depCmd = new NpgsqlCommand(@"
@@ -796,7 +809,8 @@ public sealed class RideRepository
             }
         }
 
-        double totalCo2 = Math.Round(Math.Max(loggedCo2, departedApprovedRequests * 1.2), 2, MidpointRounding.AwayFromZero);
+        // Same rule as each rider's own total, so the admin figure is exactly the sum of the riders' CO2.
+        double totalCo2 = Math.Round(departedApprovedRequests * 1.2, 2, MidpointRounding.AwayFromZero);
 
         var leaderboard = new List<(string Name, string Nim, string Faculty, string Role, int SharedRides, double Co2SavedKg)>();
         using (var lbCmd = new NpgsqlCommand(@"

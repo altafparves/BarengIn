@@ -125,7 +125,7 @@ public class ReleaseFixTests
         Assert.True(users.Register("Co2 Driver", $"cd.{sfx}@ugm.ac.id", $"084{sfx}", "pw123", driver, "Engineering (FT)", "Driver"));
         Assert.True(users.Register("Co2 Pax", $"cp.{sfx}@ugm.ac.id", $"085{sfx}", "pw123", pax, "Engineering (FT)", "Passenger"));
 
-        DateTime departure = DateTime.Today.AddHours(8);
+        DateTime departure = DateTime.Today.AddDays(1).AddHours(8);
         int rideId = rides.InsertRide(driver, "Pogung", "Engineering (FT)", departure, 2, 5000m);
         int reqId = rides.InsertRequest(rideId, pax, "Pogung");
 
@@ -344,5 +344,239 @@ public class ReleaseFixTests
             Environment.SetEnvironmentVariable("BARENGIN_DB", prev);
             AppDb.ResetAvailabilityCache();
         }
+    }
+
+    private static string RegisterVerified(UserRepository users, string cs, string name, string role = "Passenger")
+    {
+        string sfx = Guid.NewGuid().ToString("N")[..6];
+        string nim = $"EF/{sfx}";
+        Assert.True(users.Register(name, $"{sfx}.{name.Replace(" ", "").ToLowerInvariant()}@ugm.ac.id", $"08{Random.Shared.Next(100000000, 999999999)}", "pw123", nim, "Engineering (FT)", role));
+        using var conn = new Npgsql.NpgsqlConnection(cs);
+        conn.Open();
+        using var cmd = new Npgsql.NpgsqlCommand("UPDATE users SET verification_status = 'verified' WHERE ktm_number = @n;", conn);
+        cmd.Parameters.AddWithValue("n", nim);
+        cmd.ExecuteNonQuery();
+        users.EnsureRiderAndDriver(nim);
+        return nim;
+    }
+
+    [Fact]
+    public void Search_HidesDepartedTrips_AndTheRidersOwnTrips()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var db = new Database(cs);
+        var users = new UserRepository(db);
+        var rides = new RideRepository(db);
+        rides.EnsureSeedData(Faculties.All);
+        string driver = RegisterVerified(users, cs, "Search Driver");
+        string pax = RegisterVerified(users, cs, "Search Pax");
+        int left = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(-2), 3, 5000m);
+        int upcoming = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(2), 3, 5000m);
+
+        var forPax = rides.FindRidesWithOriginAndProfile("Engineering (FT)", "Pogung", pax);
+        Assert.DoesNotContain(forPax, r => r.RideId == left);
+        Assert.Contains(forPax, r => r.RideId == upcoming);
+        Assert.Equal(0, rides.InsertRequest(left, pax, "Pogung"));
+
+        var forDriver = rides.FindRidesWithOriginAndProfile("Engineering (FT)", "Pogung", driver);
+        Assert.DoesNotContain(forDriver, r => r.RideId == upcoming);
+    }
+
+    [Fact]
+    public void DeclinedRider_CannotRequestTheSameTripAgain()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var db = new Database(cs);
+        var users = new UserRepository(db);
+        var rides = new RideRepository(db);
+        rides.EnsureSeedData(Faculties.All);
+        string driver = RegisterVerified(users, cs, "Decline Driver");
+        string pax = RegisterVerified(users, cs, "Decline Pax");
+        int ride = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(2), 3, 5000m);
+        int req = rides.InsertRequest(ride, pax, "Pogung");
+        Assert.Equal(req, rides.InsertRequest(ride, pax, "Pogung Dalangan"));
+        Assert.True(rides.RejectRequest(req));
+
+        Assert.Equal(0, rides.InsertRequest(ride, pax, "Pogung"));
+        Assert.Equal("rejected", Assert.Single(rides.GetPassengerTrips(pax)).RequestStatus);
+    }
+
+    [Fact]
+    public void Rating_UpdatesTheDriversAverage()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var db = new Database(cs);
+        var users = new UserRepository(db);
+        var rides = new RideRepository(db);
+        rides.EnsureSeedData(Faculties.All);
+        string driver = RegisterVerified(users, cs, "Rated Driver");
+        string a = RegisterVerified(users, cs, "Rater A"), b = RegisterVerified(users, cs, "Rater B");
+        int ride = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(1), 3, 5000m);
+        Assert.True(rides.ApproveRequest(rides.InsertRequest(ride, a, "Pogung")));
+        Assert.True(rides.ApproveRequest(rides.InsertRequest(ride, b, "Pogung")));
+        Assert.True(rides.UpdateRideStatus(ride, driver, "ongoing"));
+        Assert.True(rides.UpdateRideStatus(ride, driver, "completed"));
+
+        Assert.True(rides.RateDriver(ride, a, 5));
+        Assert.True(rides.RateDriver(ride, b, 4));
+        Assert.False(rides.RateDriver(ride, b, 1));
+
+        using var conn = new Npgsql.NpgsqlConnection(cs);
+        conn.Open();
+        using var cmd = new Npgsql.NpgsqlCommand(
+            "SELECT d.rating_avg FROM driver d JOIN users u ON u.user_id = d.user_id WHERE u.ktm_number = @n;", conn);
+        cmd.Parameters.AddWithValue("n", driver);
+        Assert.Equal(4.5m, (decimal)cmd.ExecuteScalar()!);
+    }
+
+    [Fact]
+    public void Bookings_RespectSeatCapacity_AndAnyStudentDriverShowsOnTheMap()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var db = new Database(cs);
+        var users = new UserRepository(db);
+        var rides = new RideRepository(db);
+        var demand = new DemandRepository(db);
+        rides.EnsureSeedData(Faculties.All);
+        // Registered as a passenger (every new account is), then drives.
+        string driver = RegisterVerified(users, cs, "Map Driver");
+        string group = RegisterVerified(users, cs, "Big Group");
+        Assert.Equal("ok", rides.SaveDriverVehicle(driver, "Honda Brio", "White", RandomPlate(), 2));
+
+        Assert.True(demand.SetDriverLocation(driver, "Pogung"));
+        Assert.Contains(demand.GetDriverPositions(), p => p.DriverNim == driver);
+
+        int tooBig = demand.CreateBooking(group, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(1), 3, 5000m);
+        Assert.Equal(DemandRepository.TooManySeats, demand.AcceptBooking(tooBig, driver));
+        Assert.Equal("searching", demand.GetBooking(tooBig)!.Status);
+    }
+
+    [AvaloniaFact]
+    public void SuspendedAccount_CannotSignIn()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        string? prev = Environment.GetEnvironmentVariable("BARENGIN_DB");
+        try
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", cs);
+            AppDb.ResetAvailabilityCache();
+            var users = new UserRepository(new Database(cs));
+            string nim = RegisterVerified(users, cs, "Suspended Student");
+            Assert.True(users.UpdateVerificationStatus(nim, "Suspended"));
+            AppSession.Reset();
+            var login = new LoginWindow();
+            login.Show();
+            login.Find<TextBox>("tbUsername").Text = nim;
+            login.Find<TextBox>("tbPassword").Text = "pw123";
+            login.Click("btnLogin");
+
+            Assert.Equal("", AppSession.Nim);
+            Assert.Single(login.OwnedWindows);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", prev);
+            AppDb.ResetAvailabilityCache();
+        }
+    }
+
+    [Fact]
+    public void Suspended_IsItsOwnStatus_AndCanBeLifted()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var users = new UserRepository(new Database(cs));
+        string nim = RegisterVerified(users, cs, "Suspend Status");
+
+        Assert.True(users.UpdateVerificationStatus(nim, "Suspended"));
+        Assert.Equal("Suspended", users.GetAllUsersForAdmin().Single(u => u.Nim == nim).VerificationStatus);
+        var suspended = users.Authenticate(nim, "pw123");
+        Assert.True(suspended!.IsSuspended);
+
+        Assert.True(users.UpdateVerificationStatus(nim, "Verified"));
+        Assert.Equal("Verified", users.GetAllUsersForAdmin().Single(u => u.Nim == nim).VerificationStatus);
+        Assert.False(users.Authenticate(nim, "pw123")!.IsSuspended);
+    }
+
+    [AvaloniaFact]
+    public void PendingKtm_CannotRequestOrBookRides()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        string? prev = Environment.GetEnvironmentVariable("BARENGIN_DB");
+        try
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", cs);
+            AppDb.ResetAvailabilityCache();
+            var db = new Database(cs);
+            var users = new UserRepository(db);
+            var rides = new RideRepository(db);
+            rides.EnsureSeedData(Faculties.All);
+            string driver = RegisterVerified(users, cs, "Open Driver");
+            int ride = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(2), 3, 5000m);
+            string sfx = Guid.NewGuid().ToString("N")[..6];
+            string pending = $"PK/{sfx}";
+            Assert.True(users.Register("Pending Ktm", $"pk.{sfx}@ugm.ac.id", $"089{sfx}", "pw123", pending, "Engineering (FT)", "Passenger"));
+
+            AppSession.Reset();
+            var login = new LoginWindow();
+            login.Show();
+            login.Find<TextBox>("tbUsername").Text = pending;
+            login.Find<TextBox>("tbPassword").Text = "pw123";
+            login.Click("btnLogin");
+            var home = Assert.IsType<HomeWindow>(Navigator.Current);
+
+            home.Find<TextBox>("tbOrigin").Text = "Pogung";
+            home.Click("btnFind");
+            var list = home.Find<ListBox>("lvRides");
+            list.SelectedItem = list.ItemsSource!.Cast<RideRow>().First(r => r.RideId == ride);
+            home.Click("btnRequest");
+            Assert.Empty(rides.GetPassengerTrips(pending));
+
+            home.Find<TextBox>("tbBookPickup").Text = "Pogung";
+            home.Click("btnBook");
+            Assert.Null(new DemandRepository(db).GetActiveBooking(pending));
+            Assert.NotEmpty(home.OwnedWindows);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("BARENGIN_DB", prev);
+            AppDb.ResetAvailabilityCache();
+        }
+    }
+
+    [Fact]
+    public void AdminCo2Total_IsTheSumOfRidersCo2()
+    {
+        string? cs = LiveDbOrSkip();
+        if (cs is null) return;
+        var db = new Database(cs);
+        var users = new UserRepository(db);
+        var rides = new RideRepository(db);
+        rides.EnsureSeedData(Faculties.All);
+        string driver = RegisterVerified(users, cs, "Co2 Sum Driver");
+        string pax = RegisterVerified(users, cs, "Co2 Sum Pax");
+        int ride = rides.InsertRide(driver, "Pogung", "Engineering (FT)", DateTime.Now.AddHours(1), 3, 5000m);
+        Assert.True(rides.ApproveRequest(rides.InsertRequest(ride, pax, "Pogung")));
+        Assert.True(rides.UpdateRideStatus(ride, driver, "ongoing"));
+        Assert.True(rides.UpdateRideStatus(ride, driver, "completed"));
+
+        using var conn = new Npgsql.NpgsqlConnection(cs);
+        conn.Open();
+        using var cmd = new Npgsql.NpgsqlCommand(
+            "SELECT u.ktm_number FROM users u WHERE u.role <> 'admin';", conn);
+        var nims = new List<string>();
+        using (var r = cmd.ExecuteReader())
+        {
+            while (r.Read()) nims.Add(r.GetString(0));
+        }
+
+        double riders = Math.Round(nims.Sum(n => rides.GetApprovedPassengerCo2Saved(n)), 2);
+        Assert.Equal(riders, rides.GetAdminAnalytics().TotalCo2SavedKg);
     }
 }

@@ -74,6 +74,11 @@ public partial class RegisterWindow : Window
                 return;
             }
         }
+        catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+        {
+            await MessageBox.Show(this, "An account with this NIM, email or phone number already exists. Log in instead, or use different details.");
+            return;
+        }
         catch (Exception ex)
         {
             await MessageBox.Show(this, "Database error: " + ex.Message);
@@ -88,7 +93,7 @@ public partial class RegisterWindow : Window
         AppSession.Faculty = faculty;
         AppSession.VerificationStatus = "Pending";
 
-        await MessageBox.Show(this, "Account created. Your KTM is being verified. You can log in now.");
+        await MessageBox.Show(this, "Account created. You can log in now. You can request rides once an admin has verified your KTM.");
         Navigator.Go<LoginWindow>(this);
     }
 
